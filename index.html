@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fichas RPG — Grimório Local</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- HOME VIEW -->
+      <div id="view-home" class="view">
+        <header class="topbar">
+          <div class="brand">
+            <span class="brand-icon" aria-hidden="true">🎲</span>
+            <div>
+              <h1>Fichas RPG</h1>
+              <p class="subtitle">Suas fichas editáveis salvas no navegador</p>
+            </div>
+          </div>
+          <div class="topbar-actions">
+            <button id="btn-export-backup" class="btn btn-secondary" title="Baixar arquivo .json com todos os modelos e personagens">
+              Exportar Backup
+            </button>
+            <button id="btn-import-backup" class="btn btn-secondary" title="Restaurar backup completo ou personagem individual (.json)">
+              Importar Backup
+            </button>
+            <input id="input-import-backup" type="file" accept=".json,application/json" hidden />
+            <button id="btn-open-import-pdf" class="btn btn-primary">
+              + Importar PDF
+            </button>
+          </div>
+        </header>
+
+        <main class="home-main">
+          <div class="home-toolbar">
+            <div class="tabs" role="tablist">
+              <button class="tab active" data-tab="characters" role="tab" aria-selected="true">
+                Personagens <span id="count-characters" class="badge">0</span>
+              </button>
+              <button class="tab" data-tab="templates" role="tab" aria-selected="false">
+                Modelos (Sistemas) <span id="count-templates" class="badge">0</span>
+              </button>
+            </div>
+
+            <div class="home-filters">
+              <input id="search-input" type="search" class="input" placeholder="Buscar por nome ou sistema..." />
+              <select id="filter-system" class="input select-sm">
+                <option value="">Todos os sistemas</option>
+              </select>
+              <button id="btn-new-character" class="btn btn-accent">
+                + Novo Personagem
+              </button>
+            </div>
+          </div>
+
+          <section id="panel-characters" class="card-grid" aria-live="polite"></section>
+          <section id="panel-templates" class="card-grid hidden" aria-live="polite"></section>
+        </main>
+      </div>
+
+      <!-- CHARACTER SHEET VIEW (FILL MODE) -->
+      <div id="view-sheet" class="view hidden">
+        <header class="topbar topbar-compact no-print">
+          <div class="toolbar-group">
+            <button id="sheet-btn-back" class="btn btn-ghost">← Voltar</button>
+            <input id="sheet-char-name" class="inline-title-input" type="text" placeholder="Nome do personagem" />
+            <span id="sheet-system-badge" class="pill"></span>
+          </div>
+
+          <div class="toolbar-group">
+            <span id="sheet-save-status" class="save-status">Salvo</span>
+
+            <div class="zoom-controls">
+              <button id="sheet-zoom-out" class="btn btn-icon" title="Diminuir zoom">−</button>
+              <span id="sheet-zoom-label" class="zoom-label">100%</span>
+              <button id="sheet-zoom-in" class="btn btn-icon" title="Aumentar zoom">+</button>
+              <button id="sheet-zoom-fit" class="btn btn-ghost btn-sm" title="Ajustar à largura">Ajustar</button>
+            </div>
+
+            <button id="sheet-btn-highlight" class="btn btn-ghost btn-sm" title="Destacar bordas dos campos">
+              Campos
+            </button>
+            <button id="sheet-btn-edit-template" class="btn btn-secondary btn-sm" title="Consertar posições de campos deste modelo">
+              Consertar Modelo
+            </button>
+            <button id="sheet-btn-export" class="btn btn-secondary btn-sm" title="Exportar JSON apenas deste personagem">
+              Exportar
+            </button>
+            <button id="sheet-btn-print" class="btn btn-primary btn-sm" title="Imprimir ou Salvar como PDF">
+              Imprimir
+            </button>
+          </div>
+        </header>
+
+        <div id="sheet-page-nav" class="page-nav no-print hidden"></div>
+
+        <main id="sheet-canvas-area" class="sheet-viewport">
+          <div id="sheet-pages" class="pages-stack"></div>
+        </main>
+      </div>
+
+      <!-- TEMPLATE EDITOR VIEW (FIX MODE) -->
+      <div id="view-editor" class="view hidden">
+        <header class="topbar topbar-compact no-print">
+          <div class="toolbar-group">
+            <button id="editor-btn-back" class="btn btn-ghost">← Voltar</button>
+            <input id="editor-tpl-name" class="inline-title-input" type="text" placeholder="Nome do modelo" />
+            <input id="editor-tpl-system" class="inline-subtitle-input" type="text" placeholder="Sistema (ex: D&D 5e)" />
+          </div>
+
+          <div class="toolbar-group">
+            <div class="tool-switcher" title="Clique em uma ferramenta e depois na folha para criar um campo">
+              <button class="btn btn-sm btn-ghost active" data-tool="select">Selecionar</button>
+              <button class="btn btn-sm btn-ghost" data-tool="text">+ Texto</button>
+              <button class="btn btn-sm btn-ghost" data-tool="textarea">+ Área</button>
+              <button class="btn btn-sm btn-ghost" data-tool="checkbox">+ Check</button>
+              <button class="btn btn-sm btn-ghost" data-tool="image">+ Imagem</button>
+            </div>
+
+            <div class="zoom-controls">
+              <button id="editor-zoom-out" class="btn btn-icon">−</button>
+              <span id="editor-zoom-label" class="zoom-label">100%</span>
+              <button id="editor-zoom-in" class="btn btn-icon">+</button>
+            </div>
+
+            <button id="editor-btn-save" class="btn btn-primary btn-sm">Salvar Modelo</button>
+          </div>
+        </header>
+
+        <div class="editor-layout">
+          <main id="editor-canvas-area" class="sheet-viewport">
+            <div id="editor-pages" class="pages-stack"></div>
+          </main>
+
+          <aside id="editor-inspector" class="inspector">
+            <h3>Propriedades do Campo</h3>
+            <div id="inspector-empty" class="inspector-empty">
+              <p>Clique em um campo na ficha para editar, mover ou redimensionar.</p>
+              <p class="hint">Dica: use <strong>+ Texto</strong>, <strong>+ Área</strong> ou <strong>+ Check</strong> na barra superior e clique na página para criar campos que faltam no PDF.</p>
+            </div>
+            <div id="inspector-form" class="inspector-form hidden">
+              <label class="field-label">
+                Nome / Rótulo
+                <input id="insp-name" class="input" type="text" />
+              </label>
+              <label class="field-label">
+                Tipo
+                <select id="insp-type" class="input">
+                  <option value="text">Texto (1 linha)</option>
+                  <option value="textarea">Área de texto (várias linhas)</option>
+                  <option value="checkbox">Checkbox (marcar)</option>
+                  <option value="select">Lista (dropdown)</option>
+                  <option value="image">Imagem / Retrato</option>
+                </select>
+              </label>
+              <div class="insp-row">
+                <label class="field-label">
+                  Fonte (px)
+                  <input id="insp-fontsize" class="input" type="number" min="6" max="48" step="1" />
+                </label>
+                <label class="field-label">
+                  Alinhamento
+                  <select id="insp-align" class="input">
+                    <option value="left">Esquerda</option>
+                    <option value="center">Centro</option>
+                    <option value="right">Direita</option>
+                  </select>
+                </label>
+              </div>
+              <div class="insp-row">
+                <label class="field-label">
+                  X (%)
+                  <input id="insp-x" class="input" type="number" step="0.1" min="0" max="100" />
+                </label>
+                <label class="field-label">
+                  Y (%)
+                  <input id="insp-y" class="input" type="number" step="0.1" min="0" max="100" />
+                </label>
+              </div>
+              <div class="insp-row">
+                <label class="field-label">
+                  Largura (%)
+                  <input id="insp-w" class="input" type="number" step="0.1" min="0.5" max="100" />
+                </label>
+                <label class="field-label">
+                  Altura (%)
+                  <input id="insp-h" class="input" type="number" step="0.1" min="0.5" max="100" />
+                </label>
+              </div>
+              <div class="inspector-actions">
+                <button id="insp-btn-duplicate" class="btn btn-secondary btn-sm">Duplicar</button>
+                <button id="insp-btn-delete" class="btn btn-danger btn-sm">Excluir</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: IMPORT PDF -->
+    <div id="modal-import-pdf" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Importar Ficha PDF</h2>
+          <button class="btn btn-icon modal-close" data-close="modal-import-pdf">✕</button>
+        </div>
+        <form id="form-import-pdf" class="modal-body">
+          <div id="pdf-dropzone" class="dropzone">
+            <input id="input-pdf-file" type="file" accept=".pdf,application/pdf" hidden />
+            <p class="dropzone-title">Clique para escolher ou arraste um PDF aqui</p>
+            <p id="pdf-file-name" class="dropzone-sub">Suporta PDFs editáveis (AcroForms) ou fichas estáticas</p>
+          </div>
+
+          <label class="field-label">
+            Nome do Modelo
+            <input id="import-tpl-name" class="input" type="text" required placeholder="Ex: Ficha Padrão 3 Páginas" />
+          </label>
+
+          <label class="field-label">
+            Sistema de RPG
+            <input id="import-tpl-system" class="input" type="text" required placeholder="Ex: D&D 5e, Tormenta20, Ordem Paranormal" />
+          </label>
+
+          <div id="import-pdf-progress" class="status-banner hidden">Lendo PDF e extraindo campos...</div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost modal-close" data-close="modal-import-pdf">Cancelar</button>
+            <button id="btn-submit-import-pdf" type="submit" class="btn btn-primary">Importar Modelo</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: NEW CHARACTER -->
+    <div id="modal-new-char" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Novo Personagem</h2>
+          <button class="btn btn-icon modal-close" data-close="modal-new-char">✕</button>
+        </div>
+        <form id="form-new-char" class="modal-body">
+          <label class="field-label">
+            Nome do Personagem
+            <input id="new-char-name" class="input" type="text" required placeholder="Ex: Kaelen, o Ladino" />
+          </label>
+
+          <label class="field-label">
+            Modelo de Ficha
+            <select id="new-char-template" class="input" required></select>
+          </label>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost modal-close" data-close="modal-new-char">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Criar Ficha</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
