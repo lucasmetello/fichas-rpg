@@ -89,6 +89,9 @@ export async function extractPdfTemplate(arrayBuffer) {
         fontSize = Math.max(8, Math.min(26, Math.round(refHeightPx * 0.62)));
       }
 
+      const rawVal = typeof annot.fieldValue === 'string' ? annot.fieldValue.trim() : '';
+      const hasPrefilledText = (type === 'text' || type === 'textarea' || type === 'select') && rawVal.length > 0;
+
       fields.push({
         id: `f_p${pageNum}_${fieldIndex++}`,
         name: annot.fieldName || `Campo ${pageNum}.${fieldIndex}`,
@@ -101,6 +104,7 @@ export async function extractPdfTemplate(arrayBuffer) {
         fontSize,
         align,
         ...(options ? { options } : {}),
+        ...(hasPrefilledText ? { defaultValue: annot.fieldValue, opaque: true } : {}),
       });
     }
   }
@@ -139,7 +143,7 @@ export async function renderPageToCanvas(pdfDoc, pageNum, canvas, displayWidth) 
   const renderTask = page.render({
     canvasContext: ctx,
     viewport,
-    annotationMode: 0, // 0 = DISABLE: não renderiza os widgets nativos do PDF, apenas a arte de fundo!
+    annotationMode: 1, // 1 = ENABLE: renderiza também rótulos, círculos e artes guardados em anotações do PDF
   });
   activeRenderTasks.set(canvas, renderTask);
 

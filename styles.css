@@ -495,6 +495,10 @@ body {
   border-color: rgba(139, 92, 246, 0.35);
 }
 
+.pdf-field-opaque {
+  background: #ffffff;
+}
+
 textarea.pdf-field {
   resize: none;
   padding: 2px 3px;
@@ -973,6 +977,10 @@ select.pdf-field {
   .pdf-image-field {
     border-color: transparent !important;
     background: transparent !important;
+  }
+
+  .pdf-field-opaque {
+    background: #ffffff !important;
   }
 }
 

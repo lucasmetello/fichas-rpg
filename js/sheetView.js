@@ -136,7 +136,8 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
   }
 
   function createFieldElement(field, scale) {
-    const val = currentChar.values?.[field.id];
+    const hasSavedVal = currentChar.values && Object.prototype.hasOwnProperty.call(currentChar.values, field.id);
+    const val = hasSavedVal ? currentChar.values[field.id] : field.defaultValue;
     const baseFont = field.fontSize || 13;
 
     if (field.type === 'image') {
@@ -222,7 +223,7 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
 
     if (field.type === 'select' && Array.isArray(field.options) && field.options.length > 0) {
       const sel = document.createElement('select');
-      sel.className = 'pdf-field';
+      sel.className = `pdf-field${field.opaque ? ' pdf-field-opaque' : ''}`;
       sel.title = field.name || '';
       applyRect(sel, field);
       sel.dataset.baseFont = String(baseFont);
@@ -250,7 +251,7 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
 
     const input = document.createElement(field.type === 'textarea' ? 'textarea' : 'input');
     if (field.type !== 'textarea') input.type = 'text';
-    input.className = 'pdf-field';
+    input.className = `pdf-field${field.opaque ? ' pdf-field-opaque' : ''}`;
     input.title = field.name || '';
     input.value = typeof val === 'string' ? val : '';
     input.spellcheck = false;
