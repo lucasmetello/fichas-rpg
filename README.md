@@ -1,7 +1,5 @@
 # Fichas RPG — Grimório Local
 
-Web App estático (visual escuro) para importar fichas de RPG em PDF editável (ou estáticas), criar múltiplos personagens de sistemas diferentes e salvar tudo automaticamente no navegador — sem depender de servidor ou build.
-
 ## O que ele faz
 - **Importa PDFs editáveis (AcroForms):** lê automaticamente páginas, caixas de texto, áreas multilinha, checkboxes e listas.
 - **Múltiplos sistemas e personagens:** importe um modelo (ex.: D&D 5e, Tormenta20, Ordem Paranormal, Call of Cthulhu) e crie quantos personagens quiser a partir dele.
