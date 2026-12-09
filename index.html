@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#8b5cf6" />
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <link rel="stylesheet" href="./styles.css?v=4" />
+    <link rel="stylesheet" href="./styles.css?v=5" />
   </head>
   <body>
     <div id="app">
@@ -27,6 +27,9 @@
             </button>
             <button id="btn-new-character" class="btn btn-primary">
               + Nova Ficha
+            </button>
+            <button id="btn-open-tutorial" class="btn btn-ghost" title="Tutorial rápido de como usar o app" aria-label="Como usar o app">
+              ? <span class="hide-mobile">Ajuda</span>
             </button>
             <button id="btn-home-more" class="btn btn-ghost" title="Preparação, restaurar cópia, tema e opções" aria-label="Mais opções">
               ⋯ Mais
@@ -391,6 +394,13 @@
             </div>
           </div>
 
+          <div class="menu-group">
+            <span class="menu-group-label">Ajuda</span>
+            <button id="menu-open-tutorial" type="button" class="menu-row-btn">
+              <span>📖 Como usar o app (Tutorial rápido)</span>
+            </button>
+          </div>
+
           <p class="hint" style="margin:0">
             <em>"Uma ficha que abre sem internet, guarda o que você escreve e nunca te pede nada em troca."</em>
           </p>
@@ -472,6 +482,13 @@
             <span class="menu-group-label">Preparação</span>
             <button id="sheet-btn-edit-template" type="button" class="menu-row-btn">
               <span>🛠️ Consertar posições dos campos deste modelo</span>
+            </button>
+          </div>
+
+          <div class="menu-group">
+            <span class="menu-group-label">Ajuda</span>
+            <button id="sheet-btn-tutorial" type="button" class="menu-row-btn">
+              <span>📖 Como usar o app (Tutorial rápido)</span>
             </button>
           </div>
         </div>
@@ -584,9 +601,27 @@
       </div>
     </div>
 
+    <!-- MODAL: TUTORIAL RÁPIDO -->
+    <div id="modal-tutorial" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+      <div class="modal modal-tutorial">
+        <div class="modal-header">
+          <h2 id="tutorial-title">📖 Como usar</h2>
+          <button id="tutorial-btn-close" type="button" class="btn btn-icon" aria-label="Fechar tutorial">✕</button>
+        </div>
+        <div class="modal-body tutorial-body">
+          <div id="tutorial-step-content" class="tutorial-step"></div>
+          <div class="tutorial-footer">
+            <button id="tutorial-btn-prev" type="button" class="btn btn-ghost btn-sm">← Anterior</button>
+            <div id="tutorial-dots" class="tutorial-dots" role="tablist" aria-label="Passos do tutorial"></div>
+            <button id="tutorial-btn-next" type="button" class="btn btn-primary btn-sm">Próximo →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- TOAST CONTAINER -->
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="./js/app.js?v=4"></script>
+    <script type="module" src="./js/app.js?v=5"></script>
   </body>
 </html>

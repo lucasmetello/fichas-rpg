@@ -25,6 +25,7 @@ import { createSheetView } from './sheetView.js';
 import { createTemplateEditor } from './templateEditor.js';
 import { STARTER_CATALOG } from './starterTemplates.js';
 import { createShareUrl, parseShareHash, renderQrToCanvas } from './share.js';
+import { createTutorial } from './tutorial.js';
 
 const THEME_STORAGE_KEY = 'fichas_rpg_theme';
 
@@ -41,6 +42,7 @@ const toastContainer = document.getElementById('toast-container');
 const themeSelect = document.getElementById('select-theme');
 const reminderBanner = document.getElementById('backup-reminder-banner');
 const storageStatusBox = document.getElementById('storage-status-box');
+const tutorial = createTutorial();
 
 let templates = [];
 let characters = [];
@@ -257,7 +259,7 @@ function renderLists() {
           ${
             hasTemplates
               ? '<button class="btn btn-primary" id="empty-cta-btn">+ Nova Ficha</button>'
-              : '<button class="btn btn-primary" id="empty-gallery-btn">✨ Escolher Modelo Pronto</button><button class="btn btn-secondary" id="empty-cta-btn">+ Importar PDF</button>'
+              : '<button class="btn btn-primary" id="empty-gallery-btn">✨ Escolher Modelo Pronto</button><button class="btn btn-secondary" id="empty-cta-btn">+ Importar PDF</button><button class="btn btn-ghost" id="empty-tutorial-btn">📖 Como funciona?</button>'
           }
         </div>
       </div>
@@ -268,6 +270,8 @@ function renderLists() {
     });
     const galBtn = document.getElementById('empty-gallery-btn');
     if (galBtn) galBtn.addEventListener('click', openGalleryModal);
+    const tutEmptyBtn = document.getElementById('empty-tutorial-btn');
+    if (tutEmptyBtn) tutEmptyBtn.addEventListener('click', () => tutorial.open(0));
   } else {
     for (const char of filteredChars) {
       const tpl = templateMap.get(char.templateId);
@@ -445,8 +449,17 @@ document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
   });
 });
 
-// Home "Mais" menu
+// Home "Mais" menu & Tutorial
 document.getElementById('btn-home-more').addEventListener('click', () => openModal('modal-home-more'));
+document.getElementById('btn-open-tutorial').addEventListener('click', () => tutorial.open(0));
+document.getElementById('menu-open-tutorial').addEventListener('click', () => {
+  closeModal('modal-home-more');
+  tutorial.open(0);
+});
+document.getElementById('sheet-btn-tutorial').addEventListener('click', () => {
+  closeModal('modal-sheet-more');
+  tutorial.open(1);
+});
 
 document.getElementById('menu-open-prep').addEventListener('click', () => {
   closeModal('modal-home-more');
@@ -848,4 +861,10 @@ function formatDate(ts) {
 
 // --- Boot ---
 initPersistentStorage();
-refreshHome().then(checkIncomingShareHash);
+const hadShareHash = window.location.hash.startsWith('#share=');
+refreshHome().then(async () => {
+  await checkIncomingShareHash();
+  if (!hadShareHash && characters.length === 0 && !tutorial.hasSeen()) {
+    tutorial.open(0);
+  }
+});

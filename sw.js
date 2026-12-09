@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fichas-rpg-offline-v4';
+const CACHE_NAME = 'fichas-rpg-offline-v5';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const APP_ASSETS = [
   './js/sessionDrawer.js',
   './js/share.js',
   './js/starterTemplates.js',
+  './js/tutorial.js',
   './vendor/pdf.min.mjs',
   './vendor/pdf.worker.min.mjs',
   './vendor/pdf-lib.min.js',
