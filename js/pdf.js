@@ -22,6 +22,8 @@ export async function loadPdfDocument(arrayBuffer) {
     data: dataCopy,
     cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/cmaps/',
     cMapPacked: true,
+    standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/standard_fonts/',
+    useSystemFonts: true,
   });
   return loadingTask.promise;
 }
@@ -140,10 +142,11 @@ export async function renderPageToCanvas(pdfDoc, pageNum, canvas, displayWidth) 
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+  const pdfjsLib = await getPdfJs();
   const renderTask = page.render({
     canvasContext: ctx,
     viewport,
-    annotationMode: 1, // 1 = ENABLE: renderiza também rótulos, círculos e artes guardados em anotações do PDF
+    annotationMode: pdfjsLib.AnnotationMode.ENABLE,
   });
   activeRenderTasks.set(canvas, renderTask);
 

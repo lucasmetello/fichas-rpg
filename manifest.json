@@ -1,0 +1,18 @@
+{
+  "name": "Fichas RPG — Grimório Local",
+  "short_name": "Fichas RPG",
+  "description": "Gerenciador offline de fichas de RPG em PDF editável com rolador de dados, fórmulas e mesa ao vivo P2P.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0e14",
+  "theme_color": "#8b5cf6",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

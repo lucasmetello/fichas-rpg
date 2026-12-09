@@ -1,9 +1,14 @@
 import { loadPdfDocument, renderPageToCanvas } from './pdf.js';
 import { saveCharacter, exportCharacterBackup, downloadJson } from './db.js';
+import { buildFieldValueLookup, evaluateFormula } from './formulas.js';
+import { buildFieldRollExpression } from './dice.js';
+import { exportFilledPdf } from './pdfExport.js';
+import { createSessionDrawer, ensureSessionDefaults } from './sessionDrawer.js';
 
 const BASE_PAGE_WIDTH = 900;
+const MAX_HISTORY = 50;
 
-export function createSheetView({ onBack, onOpenEditor, onToast }) {
+export function createSheetView({ onBack, onOpenEditor, onShare, onLiveState, onLiveRoll, onToast }) {
   const viewEl = document.getElementById('view-sheet');
   const pagesEl = document.getElementById('sheet-pages');
   const pageNavEl = document.getElementById('sheet-page-nav');
@@ -13,6 +18,11 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
   const saveStatusEl = document.getElementById('sheet-save-status');
   const zoomLabelEl = document.getElementById('sheet-zoom-label');
   const btnHighlight = document.getElementById('sheet-btn-highlight');
+  const btnUndo = document.getElementById('sheet-btn-undo');
+  const btnRedo = document.getElementById('sheet-btn-redo');
+  const btnDrawer = document.getElementById('sheet-btn-drawer');
+  const btnExportPdf = document.getElementById('sheet-btn-export-pdf');
+  const btnShare = document.getElementById('sheet-btn-share');
 
   let currentChar = null;
   let currentTemplate = null;
@@ -21,6 +31,125 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
   let saveTimer = null;
   let dirty = false;
   let highlightFields = false;
+  const fieldInputMap = new Map(); // fieldId -> DOM element
+
+  // Undo / Redo for character values
+  let undoStack = [];
+  let redoStack = [];
+  let historyDebounce = null;
+
+  const sessionDrawer = createSessionDrawer({
+    onChange: () => {
+      scheduleSave();
+      broadcastPlayerState();
+    },
+    onRestoreSnapshot: (snap) => {
+      if (!currentChar) return;
+      currentChar.values = JSON.parse(JSON.stringify(snap.values || {}));
+      currentChar.session = JSON.parse(JSON.stringify(snap.session || currentChar.session));
+      syncAllDomFromValues();
+      sessionDrawer.bindCharacter(currentChar);
+      pushValueHistory(true);
+      scheduleSave();
+      broadcastPlayerState();
+      onToast(`Ficha restaurada para "${snap.name}"!`, 'success');
+    },
+    onRollBroadcast: (rollRes) => {
+      if (onLiveRoll && currentChar) {
+        onLiveRoll(rollRes, currentChar.name || 'Jogador');
+      }
+    },
+    onToast,
+  });
+
+  function broadcastPlayerState() {
+    if (!onLiveState || !currentChar) return;
+    onLiveState({
+      name: currentChar.name || 'Sem nome',
+      system: currentTemplate?.system || '',
+      hp: currentChar.session?.hp || { current: 0, max: 0 },
+      mp: currentChar.session?.mp || { current: 0, max: 0 },
+      san: currentChar.session?.san || { current: 0, max: 0 },
+      conditions: currentChar.session?.conditions || [],
+    });
+  }
+
+  function pushValueHistory(immediate = false) {
+    if (!currentChar) return;
+    const commit = () => {
+      const snap = JSON.stringify(currentChar.values || {});
+      if (undoStack[undoStack.length - 1] === snap) return;
+      undoStack.push(snap);
+      if (undoStack.length > MAX_HISTORY) undoStack.shift();
+      redoStack = [];
+      updateUndoButtons();
+    };
+    clearTimeout(historyDebounce);
+    if (immediate) commit();
+    else historyDebounce = setTimeout(commit, 400);
+  }
+
+  function updateUndoButtons() {
+    if (btnUndo) btnUndo.disabled = undoStack.length <= 1;
+    if (btnRedo) btnRedo.disabled = redoStack.length === 0;
+  }
+
+  function undoValues() {
+    if (!currentChar || undoStack.length <= 1) return;
+    clearTimeout(historyDebounce);
+    const cur = undoStack.pop();
+    redoStack.push(cur);
+    currentChar.values = JSON.parse(undoStack[undoStack.length - 1]);
+    syncAllDomFromValues();
+    scheduleSave();
+    updateUndoButtons();
+  }
+
+  function redoValues() {
+    if (!currentChar || redoStack.length === 0) return;
+    clearTimeout(historyDebounce);
+    const next = redoStack.pop();
+    undoStack.push(next);
+    currentChar.values = JSON.parse(next);
+    syncAllDomFromValues();
+    scheduleSave();
+    updateUndoButtons();
+  }
+
+  function recomputeFormulas() {
+    if (!currentTemplate || !currentChar) return;
+    const formulaFields = currentTemplate.fields.filter((f) => f.formula);
+    if (formulaFields.length === 0) return;
+
+    // 2 passagens para suportar fórmulas que dependem de outras fórmulas
+    for (let pass = 0; pass < 2; pass++) {
+      const lookup = buildFieldValueLookup(currentTemplate.fields, currentChar.values);
+      for (const f of formulaFields) {
+        const computed = evaluateFormula(f.formula, lookup);
+        currentChar.values[f.id] = computed;
+        const el = fieldInputMap.get(f.id);
+        if (el && 'value' in el && el.value !== computed) {
+          el.value = computed;
+        }
+      }
+    }
+  }
+
+  function syncAllDomFromValues() {
+    if (!currentTemplate || !currentChar) return;
+    for (const f of currentTemplate.fields) {
+      const el = fieldInputMap.get(f.id);
+      if (!el) continue;
+      const hasVal = Object.prototype.hasOwnProperty.call(currentChar.values, f.id);
+      const val = hasVal ? currentChar.values[f.id] : f.defaultValue;
+      if (f.type === 'checkbox') {
+        el.setAttribute('aria-checked', val ? 'true' : 'false');
+      } else if (f.type !== 'image' && 'value' in el) {
+        el.value = typeof val === 'string' ? val : '';
+      }
+    }
+    recomputeFormulas();
+  }
 
   function setSaveStatus(state) {
     if (state === 'saving') {
@@ -102,6 +231,7 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
   async function renderAllPages() {
     if (!pdfDoc || !currentTemplate || !currentChar) return;
     pagesEl.innerHTML = '';
+    fieldInputMap.clear();
     renderPageNav();
     const pageWidth = Math.round(BASE_PAGE_WIDTH * zoom);
     const scale = pageWidth / BASE_PAGE_WIDTH;
@@ -128,17 +258,47 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
       for (const field of pageFields) {
         const el = createFieldElement(field, scale);
         layer.appendChild(el);
+        if (field.rollable && field.type !== 'image' && field.type !== 'checkbox') {
+          layer.appendChild(createRollBadge(field));
+        }
       }
 
       pagesEl.appendChild(pageWrap);
       await renderPageToCanvas(pdfDoc, pageNum, canvas, pageWidth);
     }
+
+    recomputeFormulas();
+  }
+
+  function createRollBadge(field) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'field-roll-badge no-print';
+    btn.textContent = '🎲';
+    btn.title = `Rolar ${field.name || 'teste'} (${field.rollFormula || '1d20+@self'})`;
+    btn.style.left = `calc(${field.x + field.width}% - 10px)`;
+    btn.style.top = `calc(${field.y}% - 8px)`;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const rawVal = currentChar.values?.[field.id] ?? field.defaultValue ?? '0';
+      const expr = buildFieldRollExpression(field, rawVal);
+      sessionDrawer.rollFromField(expr, field.name || 'Teste');
+    });
+    return btn;
+  }
+
+  function applyFieldStyle(el, field, scale) {
+    const baseFont = field.fontSize || 13;
+    el.dataset.baseFont = String(baseFont);
+    el.style.fontSize = `${Math.max(8, baseFont * scale)}px`;
+    el.style.textAlign = field.align || 'left';
+    if (field.color) el.style.color = field.color;
+    if (field.bold) el.style.fontWeight = '700';
   }
 
   function createFieldElement(field, scale) {
     const hasSavedVal = currentChar.values && Object.prototype.hasOwnProperty.call(currentChar.values, field.id);
     const val = hasSavedVal ? currentChar.values[field.id] : field.defaultValue;
-    const baseFont = field.fontSize || 13;
 
     if (field.type === 'image') {
       const box = document.createElement('div');
@@ -171,6 +331,7 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
             e.stopPropagation();
             currentChar.values[field.id] = '';
             renderImageContent();
+            pushValueHistory(true);
             scheduleSave();
           });
           box.appendChild(clearBtn);
@@ -191,6 +352,7 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
           const dataUrl = await compressImageToDataUrl(file, 700);
           currentChar.values[field.id] = dataUrl;
           renderImageContent();
+          pushValueHistory(true);
           scheduleSave();
         } catch (err) {
           console.error(err);
@@ -199,6 +361,7 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
       });
 
       renderImageContent();
+      fieldInputMap.set(field.id, box);
       return box;
     }
 
@@ -216,8 +379,11 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
         const next = btn.getAttribute('aria-checked') !== 'true';
         btn.setAttribute('aria-checked', next ? 'true' : 'false');
         currentChar.values[field.id] = next;
+        recomputeFormulas();
+        pushValueHistory(true);
         scheduleSave();
       });
+      fieldInputMap.set(field.id, btn);
       return btn;
     }
 
@@ -226,9 +392,7 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
       sel.className = `pdf-field${field.opaque ? ' pdf-field-opaque' : ''}`;
       sel.title = field.name || '';
       applyRect(sel, field);
-      sel.dataset.baseFont = String(baseFont);
-      sel.style.fontSize = `${Math.max(8, baseFont * scale)}px`;
-      sel.style.textAlign = field.align || 'left';
+      applyFieldStyle(sel, field, scale);
 
       const emptyOpt = document.createElement('option');
       emptyOpt.value = '';
@@ -244,26 +408,34 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
       sel.value = typeof val === 'string' ? val : '';
       sel.addEventListener('change', () => {
         currentChar.values[field.id] = sel.value;
+        recomputeFormulas();
+        pushValueHistory(true);
         scheduleSave();
       });
+      fieldInputMap.set(field.id, sel);
       return sel;
     }
 
     const input = document.createElement(field.type === 'textarea' ? 'textarea' : 'input');
     if (field.type !== 'textarea') input.type = 'text';
-    input.className = `pdf-field${field.opaque ? ' pdf-field-opaque' : ''}`;
-    input.title = field.name || '';
+    const isCalc = Boolean(field.formula);
+    input.className = `pdf-field${field.opaque ? ' pdf-field-opaque' : ''}${isCalc ? ' pdf-field-formula' : ''}`;
+    input.title = isCalc ? `${field.name || ''} (Fórmula: ${field.formula})` : field.name || '';
     input.value = typeof val === 'string' ? val : '';
     input.spellcheck = false;
+    if (isCalc) input.readOnly = true;
     applyRect(input, field);
-    input.dataset.baseFont = String(baseFont);
-    input.style.fontSize = `${Math.max(8, baseFont * scale)}px`;
-    input.style.textAlign = field.align || 'left';
+    applyFieldStyle(input, field, scale);
 
-    input.addEventListener('input', () => {
-      currentChar.values[field.id] = input.value;
-      scheduleSave();
-    });
+    if (!isCalc) {
+      input.addEventListener('input', () => {
+        currentChar.values[field.id] = input.value;
+        recomputeFormulas();
+        pushValueHistory(false);
+        scheduleSave();
+      });
+    }
+    fieldInputMap.set(field.id, input);
     return input;
   }
 
@@ -295,6 +467,7 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
     if (!currentChar) return;
     currentChar.name = nameInput.value.trim() || 'Sem nome';
     scheduleSave();
+    broadcastPlayerState();
   });
 
   document.getElementById('sheet-btn-back').addEventListener('click', async () => {
@@ -302,6 +475,16 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
     await close();
     onBack();
   });
+
+  if (btnUndo) btnUndo.addEventListener('click', undoValues);
+  if (btnRedo) btnRedo.addEventListener('click', redoValues);
+
+  if (btnDrawer) {
+    btnDrawer.addEventListener('click', () => {
+      const openState = sessionDrawer.toggle();
+      btnDrawer.classList.toggle('active', openState);
+    });
+  }
 
   document.getElementById('sheet-zoom-out').addEventListener('click', () => setZoom(zoom - 0.15));
   document.getElementById('sheet-zoom-in').addEventListener('click', () => setZoom(zoom + 0.15));
@@ -325,6 +508,14 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
     onOpenEditor(tplId, charId);
   });
 
+  if (btnShare) {
+    btnShare.addEventListener('click', async () => {
+      if (!currentChar || !currentTemplate) return;
+      await flushSave();
+      if (onShare) onShare(currentChar, currentTemplate);
+    });
+  }
+
   document.getElementById('sheet-btn-export').addEventListener('click', async () => {
     if (!currentChar) return;
     await flushSave();
@@ -338,9 +529,43 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
     }
   });
 
+  if (btnExportPdf) {
+    btnExportPdf.addEventListener('click', async () => {
+      if (!currentChar || !currentTemplate) return;
+      await flushSave();
+      btnExportPdf.disabled = true;
+      const oldText = btnExportPdf.textContent;
+      btnExportPdf.textContent = 'Gerando PDF...';
+      try {
+        await exportFilledPdf(currentTemplate, currentChar);
+        onToast('PDF preenchido baixado com sucesso!', 'success');
+      } catch (err) {
+        console.error(err);
+        onToast('Erro ao gerar PDF preenchido.', 'error');
+      } finally {
+        btnExportPdf.disabled = false;
+        btnExportPdf.textContent = oldText;
+      }
+    });
+  }
+
   document.getElementById('sheet-btn-print').addEventListener('click', async () => {
     await flushSave();
     window.print();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (viewEl.classList.contains('hidden')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      e.preventDefault();
+      if (e.shiftKey) redoValues();
+      else undoValues();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      e.preventDefault();
+      redoValues();
+    }
   });
 
   window.addEventListener('beforeunload', () => {
@@ -350,16 +575,26 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
   });
 
   async function open(character, template) {
-    currentChar = { ...character, values: { ...(character.values || {}) } };
+    currentChar = ensureSessionDefaults({
+      ...character,
+      values: { ...(character.values || {}) },
+    });
     currentTemplate = template;
     dirty = false;
     zoom = 1.0;
+
+    undoStack = [JSON.stringify(currentChar.values)];
+    redoStack = [];
+    updateUndoButtons();
 
     nameInput.value = currentChar.name || '';
     systemBadge.textContent = template.system || template.name;
     setSaveStatus('saved');
     pagesEl.classList.toggle('highlight-fields', highlightFields);
     btnHighlight.classList.toggle('active', highlightFields);
+
+    sessionDrawer.bindCharacter(currentChar);
+    broadcastPlayerState();
 
     viewEl.classList.remove('hidden');
     pagesEl.innerHTML = '<div class="status-banner">Carregando páginas da ficha...</div>';
@@ -381,8 +616,10 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
 
   async function close() {
     clearTimeout(saveTimer);
+    clearTimeout(historyDebounce);
     viewEl.classList.add('hidden');
     pagesEl.innerHTML = '';
+    fieldInputMap.clear();
     if (pdfDoc) {
       try {
         await pdfDoc.destroy();
@@ -393,7 +630,19 @@ export function createSheetView({ onBack, onOpenEditor, onToast }) {
     currentTemplate = null;
   }
 
-  return { open, close };
+  function getActivePlayerState() {
+    if (!currentChar) return null;
+    return {
+      name: currentChar.name || 'Sem nome',
+      system: currentTemplate?.system || '',
+      hp: currentChar.session?.hp || { current: 0, max: 0 },
+      mp: currentChar.session?.mp || { current: 0, max: 0 },
+      san: currentChar.session?.san || { current: 0, max: 0 },
+      conditions: currentChar.session?.conditions || [],
+    };
+  }
+
+  return { open, close, getActivePlayerState };
 }
 
 function compressImageToDataUrl(file, maxSize = 700) {

@@ -996,3 +996,688 @@ select.pdf-field {
     border-top: 1px solid var(--border);
   }
 }
+
+
+/* =========================================================
+   THEMES (Escuro, Claro, Medieval, Terror, Cyberpunk)
+   ========================================================= */
+
+:root[data-theme='light'] {
+  --bg: #f4f6fb;
+  --bg-elevated: #ffffff;
+  --bg-card: #ffffff;
+  --bg-hover: #eef1f7;
+  --border: #d6dce8;
+  --border-strong: #b6c0d4;
+  --text: #111827;
+  --text-muted: #5b6476;
+  --accent: #6d28d9;
+  --accent-hover: #5b21b6;
+  --accent-soft: rgba(109, 40, 217, 0.12);
+  --shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme='light'] .topbar {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+:root[data-theme='medieval'] {
+  --bg: #1b1611;
+  --bg-elevated: #251e17;
+  --bg-card: #2c241b;
+  --bg-hover: #382e23;
+  --border: #4a3b2c;
+  --border-strong: #66513c;
+  --text: #f3eadc;
+  --text-muted: #baa890;
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-soft: rgba(217, 119, 6, 0.18);
+}
+
+:root[data-theme='medieval'] .topbar {
+  background: rgba(29, 23, 17, 0.94);
+}
+
+:root[data-theme='horror'] {
+  --bg: #0c090b;
+  --bg-elevated: #151014;
+  --bg-card: #1b1318;
+  --bg-hover: #261921;
+  --border: #3a222d;
+  --border-strong: #583142;
+  --text: #f2e8ec;
+  --text-muted: #a68c97;
+  --accent: #dc2626;
+  --accent-hover: #b91c1c;
+  --accent-soft: rgba(220, 38, 38, 0.18);
+}
+
+:root[data-theme='horror'] .topbar {
+  background: rgba(15, 10, 13, 0.94);
+}
+
+:root[data-theme='cyberpunk'] {
+  --bg: #070b14;
+  --bg-elevated: #0d1424;
+  --bg-card: #10192e;
+  --bg-hover: #172340;
+  --border: #1e335c;
+  --border-strong: #2c4c87;
+  --text: #e6f7ff;
+  --text-muted: #7da3c7;
+  --accent: #06b6d4;
+  --accent-hover: #0891b2;
+  --accent-soft: rgba(6, 182, 212, 0.18);
+}
+
+:root[data-theme='cyberpunk'] .topbar {
+  background: rgba(7, 11, 20, 0.94);
+}
+
+/* =========================================================
+   UTILITIES & COMPACT CONTROLS
+   ========================================================= */
+
+.muted {
+  color: var(--text-muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.btn-xs {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.input-sm {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
+.input-xs {
+  width: 58px;
+  padding: 4px 6px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.select-xs {
+  padding: 6px 8px;
+  font-size: 12px;
+  width: auto;
+}
+
+.input-color {
+  height: 32px;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.insp-checks {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.inline-add-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.inline-add-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 14px 0;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.status-dot.online {
+  background: var(--success);
+  box-shadow: 0 0 8px var(--success);
+}
+
+/* =========================================================
+   CARDS WITH AVATAR & TAGS
+   ========================================================= */
+
+.card-header-with-avatar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.card-header-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
+.card-avatar-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.tag-campaign {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* =========================================================
+   SHEET LAYOUT & SESSION DRAWER
+   ========================================================= */
+
+.sheet-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sheet-layout .sheet-viewport {
+  flex: 1;
+  min-width: 0;
+}
+
+.session-drawer {
+  width: 340px;
+  flex-shrink: 0;
+  background: var(--bg-elevated);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 56px);
+  position: sticky;
+  top: 56px;
+  overflow-y: auto;
+}
+
+.drawer-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-card);
+}
+
+.drawer-tab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  padding: 10px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.drawer-tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.drawer-panel {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drawer-section h4 {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+/* Dice Roller */
+
+.dice-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.dice-input-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-dice-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.dice-result-box {
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+
+.dice-result-box.is-crit {
+  border-color: var(--success);
+  box-shadow: 0 0 16px rgba(34, 197, 94, 0.2);
+}
+
+.dice-result-box.is-fumble {
+  border-color: var(--danger);
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.2);
+}
+
+.dice-result-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dice-result-total {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 4px 0;
+}
+
+.dice-result-breakdown {
+  font-size: 11px;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+.crit-badge {
+  background: var(--success);
+  color: #052e16;
+  font-weight: 700;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.fumble-badge {
+  background: var(--danger);
+  color: #fff;
+  font-weight: 700;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.macros-list,
+.roll-history-list,
+.counters-list,
+.snapshots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.macro-item {
+  display: flex;
+  gap: 4px;
+}
+
+.macro-roll-btn {
+  flex: 1;
+  justify-content: flex-start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.macro-add-row {
+  display: grid;
+  grid-template-columns: 1fr 0.8fr auto;
+  gap: 6px;
+}
+
+.roll-history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.roll-history-item.is-crit {
+  border-color: var(--success);
+}
+
+.roll-history-item.is-fumble {
+  border-color: var(--danger);
+}
+
+.roll-history-total {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+/* Session Tracker */
+
+.tracker-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stat-tracker-card {
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stat-tracker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+.stat-tracker-inputs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stat-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.stat-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.bar-hp {
+  background: #ef4444;
+}
+
+.bar-mp {
+  background: #3b82f6;
+}
+
+.bar-san {
+  background: #a855f7;
+}
+
+.stat-quick-btns {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.conditions-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cond-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.cond-chip.active {
+  background: var(--amber-soft);
+  border-color: var(--amber);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.counter-row,
+.snapshot-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.counter-actions,
+.snapshot-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.session-notes-area {
+  width: 100%;
+  resize: vertical;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* =========================================================
+   ROLLABLE BADGE, FORMULA FIELD & EDITOR GRID
+   ========================================================= */
+
+.field-roll-badge {
+  position: absolute;
+  z-index: 12;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.78;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.field-roll-badge:hover {
+  opacity: 1;
+  transform: scale(1.15);
+}
+
+.pdf-field-formula {
+  cursor: default;
+}
+
+.fields-layer.grid-enabled {
+  background-image:
+    linear-gradient(to right, rgba(139, 92, 246, 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 92, 246, 0.18) 1px, transparent 1px);
+  background-size: 5% 5%;
+}
+
+/* =========================================================
+   MODALS: GALLERY, QR SHARE, CLOUD, LIVE TABLE
+   ========================================================= */
+
+.modal-lg {
+  max-width: 660px;
+}
+
+.gallery-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.gallery-card {
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.qr-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  background: #ffffff;
+  border-radius: var(--radius);
+  width: fit-content;
+  margin: 0 auto;
+}
+
+.cloud-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cloud-section h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.live-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.live-mode-card {
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.live-mode-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.live-connected-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+}
+
+.room-code-pill {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg-card);
+}
+
+.live-players-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.live-player-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (max-width: 900px) {
+  .sheet-layout {
+    flex-direction: column;
+  }
+
+  .session-drawer {
+    width: 100%;
+    max-height: none;
+    position: static;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}

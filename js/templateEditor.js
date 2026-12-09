@@ -2,6 +2,8 @@ import { loadPdfDocument, renderPageToCanvas } from './pdf.js';
 import { saveTemplate, generateId } from './db.js';
 
 const BASE_PAGE_WIDTH = 900;
+const SNAP_STEP = 0.5;
+const MAX_HISTORY = 50;
 
 export function createTemplateEditor({ onBack, onToast }) {
   const viewEl = document.getElementById('view-editor');
@@ -9,13 +11,24 @@ export function createTemplateEditor({ onBack, onToast }) {
   const nameInput = document.getElementById('editor-tpl-name');
   const systemInput = document.getElementById('editor-tpl-system');
   const zoomLabelEl = document.getElementById('editor-zoom-label');
+  const btnUndo = document.getElementById('editor-btn-undo');
+  const btnRedo = document.getElementById('editor-btn-redo');
+  const btnSnap = document.getElementById('editor-btn-snap');
 
   const inspectorEmpty = document.getElementById('inspector-empty');
   const inspectorForm = document.getElementById('inspector-form');
+  const inspectorMultiNote = document.getElementById('inspector-multi-note');
   const inspName = document.getElementById('insp-name');
   const inspType = document.getElementById('insp-type');
   const inspFontSize = document.getElementById('insp-fontsize');
   const inspAlign = document.getElementById('insp-align');
+  const inspColor = document.getElementById('insp-color');
+  const inspBold = document.getElementById('insp-bold');
+  const inspOpaque = document.getElementById('insp-opaque');
+  const inspFormula = document.getElementById('insp-formula');
+  const inspRollable = document.getElementById('insp-rollable');
+  const inspRollFormula = document.getElementById('insp-roll-formula');
+  const inspRollFormulaWrap = document.getElementById('insp-roll-formula-wrap');
   const inspX = document.getElementById('insp-x');
   const inspY = document.getElementById('insp-y');
   const inspW = document.getElementById('insp-w');
@@ -25,12 +38,68 @@ export function createTemplateEditor({ onBack, onToast }) {
   let returnCharId = null;
   let pdfDoc = null;
   let zoom = 0.9;
-  let selectedFieldId = null;
-  let activeTool = 'select'; // 'select' | 'text' | 'textarea' | 'checkbox'
+  let selectedIds = new Set();
+  let activeTool = 'select'; // 'select' | 'text' | 'textarea' | 'checkbox' | 'image'
+  let snapEnabled = false;
 
-  function getSelectedField() {
-    if (!template || !selectedFieldId) return null;
-    return template.fields.find((f) => f.id === selectedFieldId) || null;
+  // Undo / Redo stacks (armazenam snapshots JSON de template.fields)
+  let undoStack = [];
+  let redoStack = [];
+
+  function snapshotFields() {
+    return JSON.stringify(template ? template.fields : []);
+  }
+
+  function pushHistory() {
+    if (!template) return;
+    const snap = snapshotFields();
+    if (undoStack[undoStack.length - 1] === snap) return;
+    undoStack.push(snap);
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack = [];
+    updateHistoryButtons();
+  }
+
+  function updateHistoryButtons() {
+    if (btnUndo) btnUndo.disabled = undoStack.length <= 1;
+    if (btnRedo) btnRedo.disabled = redoStack.length === 0;
+  }
+
+  function undo() {
+    if (!template || undoStack.length <= 1) return;
+    const current = undoStack.pop();
+    redoStack.push(current);
+    template.fields = JSON.parse(undoStack[undoStack.length - 1]);
+    selectedIds.clear();
+    rebuildFieldLayers();
+    syncInspector();
+    updateHistoryButtons();
+  }
+
+  function redo() {
+    if (!template || redoStack.length === 0) return;
+    const next = redoStack.pop();
+    undoStack.push(next);
+    template.fields = JSON.parse(next);
+    selectedIds.clear();
+    rebuildFieldLayers();
+    syncInspector();
+    updateHistoryButtons();
+  }
+
+  function getSelectedFields() {
+    if (!template || selectedIds.size === 0) return [];
+    return template.fields.filter((f) => selectedIds.has(f.id));
+  }
+
+  function getPrimarySelectedField() {
+    const list = getSelectedFields();
+    return list.length > 0 ? list[list.length - 1] : null;
+  }
+
+  function snapVal(val) {
+    if (!snapEnabled) return round2(val);
+    return round2(Math.round(val / SNAP_STEP) * SNAP_STEP);
   }
 
   function setTool(tool) {
@@ -43,16 +112,29 @@ export function createTemplateEditor({ onBack, onToast }) {
     });
   }
 
-  function selectField(fieldId) {
-    selectedFieldId = fieldId;
+  function updateSelectionVisuals() {
     pagesEl.querySelectorAll('.editor-field-box').forEach((box) => {
-      box.classList.toggle('selected', box.dataset.fieldId === fieldId);
+      box.classList.toggle('selected', selectedIds.has(box.dataset.fieldId));
     });
+  }
+
+  function selectField(fieldId, additive = false) {
+    if (!fieldId) {
+      selectedIds.clear();
+    } else if (additive) {
+      if (selectedIds.has(fieldId)) selectedIds.delete(fieldId);
+      else selectedIds.add(fieldId);
+    } else {
+      selectedIds.clear();
+      selectedIds.add(fieldId);
+    }
+    updateSelectionVisuals();
     syncInspector();
   }
 
   function syncInspector() {
-    const field = getSelectedField();
+    const selected = getSelectedFields();
+    const field = getPrimarySelectedField();
     if (!field) {
       inspectorEmpty.classList.remove('hidden');
       inspectorForm.classList.add('hidden');
@@ -61,10 +143,26 @@ export function createTemplateEditor({ onBack, onToast }) {
     inspectorEmpty.classList.add('hidden');
     inspectorForm.classList.remove('hidden');
 
+    if (inspectorMultiNote) {
+      if (selected.length > 1) {
+        inspectorMultiNote.textContent = `${selected.length} campos selecionados (estilo/fonte/exclusão aplicam em todos)`;
+        inspectorMultiNote.classList.remove('hidden');
+      } else {
+        inspectorMultiNote.classList.add('hidden');
+      }
+    }
+
     inspName.value = field.name || '';
     inspType.value = field.type || 'text';
     inspFontSize.value = field.fontSize ?? 13;
     inspAlign.value = field.align || 'left';
+    if (inspColor) inspColor.value = field.color || '#111827';
+    if (inspBold) inspBold.checked = Boolean(field.bold);
+    if (inspOpaque) inspOpaque.checked = Boolean(field.opaque);
+    if (inspFormula) inspFormula.value = field.formula || '';
+    if (inspRollable) inspRollable.checked = Boolean(field.rollable);
+    if (inspRollFormula) inspRollFormula.value = field.rollFormula || '1d20+@self';
+    if (inspRollFormulaWrap) inspRollFormulaWrap.classList.toggle('hidden', !field.rollable);
     inspX.value = round2(field.x);
     inspY.value = round2(field.y);
     inspW.value = round2(field.width);
@@ -79,7 +177,10 @@ export function createTemplateEditor({ onBack, onToast }) {
     box.style.width = `${field.width}%`;
     box.style.height = `${field.height}%`;
     const tag = box.querySelector('.editor-field-tag');
-    if (tag) tag.textContent = field.type === 'checkbox' ? '☑' : field.name || field.type;
+    if (tag) {
+      const icons = `${field.formula ? 'ƒ ' : ''}${field.rollable ? '🎲 ' : ''}`;
+      tag.textContent = field.type === 'checkbox' ? '☑' : `${icons}${field.name || field.type}`;
+    }
   }
 
   function createFieldBox(field, layer) {
@@ -93,7 +194,8 @@ export function createTemplateEditor({ onBack, onToast }) {
 
     const tag = document.createElement('span');
     tag.className = 'editor-field-tag';
-    tag.textContent = field.type === 'checkbox' ? '☑' : field.name || field.type;
+    const icons = `${field.formula ? 'ƒ ' : ''}${field.rollable ? '🎲 ' : ''}`;
+    tag.textContent = field.type === 'checkbox' ? '☑' : `${icons}${field.name || field.type}`;
     box.appendChild(tag);
 
     const handle = document.createElement('div');
@@ -103,35 +205,50 @@ export function createTemplateEditor({ onBack, onToast }) {
     box.addEventListener('pointerdown', (e) => {
       if (activeTool !== 'select') return;
       e.stopPropagation();
-      selectField(field.id);
+
+      if (e.shiftKey) {
+        selectField(field.id, true);
+        return;
+      }
+
+      if (!selectedIds.has(field.id)) {
+        selectField(field.id, false);
+      }
 
       const isResize = e.target === handle;
       const rect = layer.getBoundingClientRect();
       const startX = e.clientX;
       const startY = e.clientY;
-      const origX = field.x;
-      const origY = field.y;
-      const origW = field.width;
-      const origH = field.height;
+
+      const movingFields = isResize ? [field] : getSelectedFields().filter((f) => f.page === field.page);
+      const origins = new Map(movingFields.map((f) => [f.id, { x: f.x, y: f.y, w: f.width, h: f.height }]));
+      let moved = false;
 
       const onMove = (ev) => {
         const dxPct = ((ev.clientX - startX) / rect.width) * 100;
         const dyPct = ((ev.clientY - startY) / rect.height) * 100;
+        if (Math.abs(dxPct) > 0.05 || Math.abs(dyPct) > 0.05) moved = true;
 
         if (isResize) {
-          field.width = clamp(round2(origW + dxPct), 0.8, 100 - field.x);
-          field.height = clamp(round2(origH + dyPct), 0.8, 100 - field.y);
+          const orig = origins.get(field.id);
+          field.width = clamp(snapVal(orig.w + dxPct), 0.8, 100 - field.x);
+          field.height = clamp(snapVal(orig.h + dyPct), 0.8, 100 - field.y);
+          updateBoxElement(field);
         } else {
-          field.x = clamp(round2(origX + dxPct), 0, 100 - field.width);
-          field.y = clamp(round2(origY + dyPct), 0, 100 - field.height);
+          for (const mf of movingFields) {
+            const orig = origins.get(mf.id);
+            mf.x = clamp(snapVal(orig.x + dxPct), 0, 100 - mf.width);
+            mf.y = clamp(snapVal(orig.y + dyPct), 0, 100 - mf.height);
+            updateBoxElement(mf);
+          }
         }
-        updateBoxElement(field);
         syncInspector();
       };
 
       const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        if (moved) pushHistory();
       };
 
       window.addEventListener('pointermove', onMove);
@@ -139,6 +256,19 @@ export function createTemplateEditor({ onBack, onToast }) {
     });
 
     return box;
+  }
+
+  function rebuildFieldLayers() {
+    if (!template) return;
+    pagesEl.querySelectorAll('.fields-layer').forEach((layer) => {
+      const pageNum = parseInt(layer.dataset.page, 10);
+      layer.innerHTML = '';
+      const pageFields = template.fields.filter((f) => f.page === pageNum);
+      for (const field of pageFields) {
+        layer.appendChild(createFieldBox(field, layer));
+      }
+    });
+    updateSelectionVisuals();
   }
 
   async function renderAllPages() {
@@ -163,6 +293,7 @@ export function createTemplateEditor({ onBack, onToast }) {
       layer.className = 'fields-layer';
       layer.dataset.page = String(pageNum);
       if (activeTool !== 'select') layer.classList.add('placing-cursor');
+      if (snapEnabled) layer.classList.add('grid-enabled');
 
       layer.addEventListener('pointerdown', (e) => {
         if (e.target !== layer) return;
@@ -187,12 +318,12 @@ export function createTemplateEditor({ onBack, onToast }) {
           name: `Novo ${activeTool}`,
           page: pageNum,
           type: activeTool,
-          x: clamp(round2(clickX - defaults.w / 2), 0, 100 - defaults.w),
-          y: clamp(round2(clickY - defaults.h / 2), 0, 100 - defaults.h),
+          x: clamp(snapVal(clickX - defaults.w / 2), 0, 100 - defaults.w),
+          y: clamp(snapVal(clickY - defaults.h / 2), 0, 100 - defaults.h),
           width: defaults.w,
           height: defaults.h,
           fontSize: defaults.fontSize,
-          align: activeTool === 'text' ? 'left' : 'left',
+          align: 'left',
         };
 
         template.fields.push(newField);
@@ -200,6 +331,7 @@ export function createTemplateEditor({ onBack, onToast }) {
         layer.appendChild(box);
         setTool('select');
         selectField(newField.id);
+        pushHistory();
       });
 
       const pageFields = template.fields.filter((f) => f.page === pageNum);
@@ -212,36 +344,91 @@ export function createTemplateEditor({ onBack, onToast }) {
       await renderPageToCanvas(pdfDoc, pageNum, canvas, pageWidth);
     }
 
-    if (selectedFieldId) selectField(selectedFieldId);
+    updateSelectionVisuals();
   }
 
   // --- Inspector bindings ---
 
   inspName.addEventListener('input', () => {
-    const f = getSelectedField();
+    const f = getPrimarySelectedField();
     if (!f) return;
     f.name = inspName.value;
     updateBoxElement(f);
   });
+  inspName.addEventListener('change', pushHistory);
 
   inspType.addEventListener('change', () => {
-    const f = getSelectedField();
-    if (!f) return;
-    f.type = inspType.value;
-    updateBoxElement(f);
+    for (const f of getSelectedFields()) {
+      f.type = inspType.value;
+      updateBoxElement(f);
+    }
+    pushHistory();
   });
 
   inspFontSize.addEventListener('input', () => {
-    const f = getSelectedField();
-    if (!f) return;
-    f.fontSize = clamp(parseInt(inspFontSize.value, 10) || 13, 6, 48);
+    const val = clamp(parseInt(inspFontSize.value, 10) || 13, 6, 48);
+    for (const f of getSelectedFields()) f.fontSize = val;
   });
+  inspFontSize.addEventListener('change', pushHistory);
 
   inspAlign.addEventListener('change', () => {
-    const f = getSelectedField();
-    if (!f) return;
-    f.align = inspAlign.value;
+    for (const f of getSelectedFields()) f.align = inspAlign.value;
+    pushHistory();
   });
+
+  if (inspColor) {
+    inspColor.addEventListener('change', () => {
+      for (const f of getSelectedFields()) f.color = inspColor.value;
+      pushHistory();
+    });
+  }
+
+  if (inspBold) {
+    inspBold.addEventListener('change', () => {
+      for (const f of getSelectedFields()) f.bold = inspBold.checked;
+      pushHistory();
+    });
+  }
+
+  if (inspOpaque) {
+    inspOpaque.addEventListener('change', () => {
+      for (const f of getSelectedFields()) f.opaque = inspOpaque.checked;
+      pushHistory();
+    });
+  }
+
+  if (inspFormula) {
+    inspFormula.addEventListener('input', () => {
+      const f = getPrimarySelectedField();
+      if (!f) return;
+      const val = inspFormula.value.trim();
+      if (val) f.formula = val;
+      else delete f.formula;
+      updateBoxElement(f);
+    });
+    inspFormula.addEventListener('change', pushHistory);
+  }
+
+  if (inspRollable) {
+    inspRollable.addEventListener('change', () => {
+      for (const f of getSelectedFields()) {
+        f.rollable = inspRollable.checked;
+        if (f.rollable && !f.rollFormula) f.rollFormula = '1d20+@self';
+        updateBoxElement(f);
+      }
+      if (inspRollFormulaWrap) inspRollFormulaWrap.classList.toggle('hidden', !inspRollable.checked);
+      pushHistory();
+    });
+  }
+
+  if (inspRollFormula) {
+    inspRollFormula.addEventListener('input', () => {
+      for (const f of getSelectedFields()) {
+        f.rollFormula = inspRollFormula.value.trim() || '1d20+@self';
+      }
+    });
+    inspRollFormula.addEventListener('change', pushHistory);
+  }
 
   [
     [inspX, 'x', 0, 100],
@@ -250,7 +437,7 @@ export function createTemplateEditor({ onBack, onToast }) {
     [inspH, 'height', 0.5, 100],
   ].forEach(([input, key, min, max]) => {
     input.addEventListener('input', () => {
-      const f = getSelectedField();
+      const f = getPrimarySelectedField();
       if (!f) return;
       const val = parseFloat(input.value);
       if (!Number.isNaN(val)) {
@@ -258,40 +445,61 @@ export function createTemplateEditor({ onBack, onToast }) {
         updateBoxElement(f);
       }
     });
+    input.addEventListener('change', pushHistory);
   });
 
   document.getElementById('insp-btn-duplicate').addEventListener('click', () => {
-    const f = getSelectedField();
-    if (!f || !template) return;
-    const copy = {
-      ...f,
-      id: generateId('f'),
-      name: `${f.name || 'Campo'} (cópia)`,
-      x: clamp(round2(f.x + 1.5), 0, 100 - f.width),
-      y: clamp(round2(f.y + 1.5), 0, 100 - f.height),
-    };
-    template.fields.push(copy);
-    const layer = pagesEl.querySelector(`.fields-layer[data-page="${copy.page}"]`);
-    if (layer) {
-      layer.appendChild(createFieldBox(copy, layer));
-      selectField(copy.id);
+    const selected = getSelectedFields();
+    if (!selected.length || !template) return;
+    const newIds = [];
+    for (const f of selected) {
+      const copy = {
+        ...f,
+        id: generateId('f'),
+        name: `${f.name || 'Campo'} (cópia)`,
+        x: clamp(round2(f.x + 1.5), 0, 100 - f.width),
+        y: clamp(round2(f.y + 1.5), 0, 100 - f.height),
+      };
+      template.fields.push(copy);
+      const layer = pagesEl.querySelector(`.fields-layer[data-page="${copy.page}"]`);
+      if (layer) layer.appendChild(createFieldBox(copy, layer));
+      newIds.push(copy.id);
     }
+    selectedIds = new Set(newIds);
+    updateSelectionVisuals();
+    syncInspector();
+    pushHistory();
   });
 
-  function deleteSelectedField() {
-    const f = getSelectedField();
-    if (!f || !template) return;
-    template.fields = template.fields.filter((item) => item.id !== f.id);
-    const box = pagesEl.querySelector(`.editor-field-box[data-field-id="${f.id}"]`);
-    if (box) box.remove();
+  function deleteSelectedFields() {
+    if (selectedIds.size === 0 || !template) return;
+    template.fields = template.fields.filter((item) => !selectedIds.has(item.id));
+    for (const id of selectedIds) {
+      const box = pagesEl.querySelector(`.editor-field-box[data-field-id="${id}"]`);
+      if (box) box.remove();
+    }
     selectField(null);
+    pushHistory();
   }
 
-  document.getElementById('insp-btn-delete').addEventListener('click', deleteSelectedField);
+  document.getElementById('insp-btn-delete').addEventListener('click', deleteSelectedFields);
 
   document.querySelectorAll('.tool-switcher [data-tool]').forEach((btn) => {
     btn.addEventListener('click', () => setTool(btn.dataset.tool));
   });
+
+  if (btnUndo) btnUndo.addEventListener('click', undo);
+  if (btnRedo) btnRedo.addEventListener('click', redo);
+
+  if (btnSnap) {
+    btnSnap.addEventListener('click', () => {
+      snapEnabled = !snapEnabled;
+      btnSnap.classList.toggle('active', snapEnabled);
+      pagesEl.querySelectorAll('.fields-layer').forEach((layer) => {
+        layer.classList.toggle('grid-enabled', snapEnabled);
+      });
+    });
+  }
 
   document.getElementById('editor-zoom-out').addEventListener('click', () => {
     zoom = Math.max(0.45, Math.round((zoom - 0.15) * 100) / 100);
@@ -324,15 +532,43 @@ export function createTemplateEditor({ onBack, onToast }) {
 
   window.addEventListener('keydown', (e) => {
     if (viewEl.classList.contains('hidden')) return;
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+
+    // Ctrl+Z / Ctrl+Y
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isTyping) {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !isTyping) {
+      e.preventDefault();
+      redo();
+      return;
+    }
+
+    if (isTyping) return;
+
     if (e.key === 'Delete' || e.key === 'Backspace') {
-      if (selectedFieldId) {
+      if (selectedIds.size > 0) {
         e.preventDefault();
-        deleteSelectedField();
+        deleteSelectedFields();
       }
     } else if (e.key === 'Escape') {
       setTool('select');
       selectField(null);
+    } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && selectedIds.size > 0) {
+      e.preventDefault();
+      const step = e.shiftKey ? 1.0 : 0.2;
+      const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+      const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+      for (const f of getSelectedFields()) {
+        f.x = clamp(round2(f.x + dx), 0, 100 - f.width);
+        f.y = clamp(round2(f.y + dy), 0, 100 - f.height);
+        updateBoxElement(f);
+      }
+      syncInspector();
+      pushHistory();
     }
   });
 
@@ -342,7 +578,10 @@ export function createTemplateEditor({ onBack, onToast }) {
       fields: tpl.fields.map((f) => ({ ...f })),
     };
     returnCharId = backToCharId;
-    selectedFieldId = null;
+    selectedIds.clear();
+    undoStack = [snapshotFields()];
+    redoStack = [];
+    updateHistoryButtons();
     setTool('select');
     syncInspector();
 
@@ -372,7 +611,9 @@ export function createTemplateEditor({ onBack, onToast }) {
     }
     template = null;
     returnCharId = null;
-    selectedFieldId = null;
+    selectedIds.clear();
+    undoStack = [];
+    redoStack = [];
   }
 
   return { open, close };

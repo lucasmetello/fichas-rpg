@@ -4,7 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Fichas RPG — Grimório Local</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <meta name="theme-color" content="#8b5cf6" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="stylesheet" href="./styles.css?v=3" />
   </head>
   <body>
     <div id="app">
@@ -15,18 +18,37 @@
             <span class="brand-icon" aria-hidden="true">🎲</span>
             <div>
               <h1>Fichas RPG</h1>
-              <p class="subtitle">Suas fichas editáveis salvas no navegador</p>
+              <p class="subtitle">Grimório local offline com dados, fórmulas e mesa P2P</p>
             </div>
           </div>
           <div class="topbar-actions">
-            <button id="btn-export-backup" class="btn btn-secondary" title="Baixar arquivo .json com todos os modelos e personagens">
-              Exportar Backup
+            <select id="select-theme" class="input select-sm" title="Tema visual" aria-label="Tema visual">
+              <option value="dark">🌙 Escuro</option>
+              <option value="light">☀️ Claro</option>
+              <option value="medieval">📜 Medieval</option>
+              <option value="horror">🩸 Terror</option>
+              <option value="cyberpunk">⚡ Cyberpunk</option>
+            </select>
+            <button id="btn-install-pwa" class="btn btn-accent btn-sm hidden" title="Instalar aplicativo para uso offline">
+              📲 Instalar App
             </button>
-            <button id="btn-import-backup" class="btn btn-secondary" title="Restaurar backup completo ou personagem individual (.json)">
-              Importar Backup
+            <button id="btn-open-live-table" class="btn btn-secondary btn-sm" title="Mesa ao vivo P2P (Modo Mestre / Jogador)">
+              <span id="live-status-dot" class="status-dot"></span> Mesa P2P
+            </button>
+            <button id="btn-open-cloud-backup" class="btn btn-secondary btn-sm" title="Sincronizar com pasta local ou GitHub Gist">
+              ☁️ Nuvem
+            </button>
+            <button id="btn-export-backup" class="btn btn-secondary btn-sm" title="Baixar arquivo .json com todos os modelos e personagens">
+              Exportar
+            </button>
+            <button id="btn-import-backup" class="btn btn-secondary btn-sm" title="Restaurar backup completo ou personagem individual (.json)">
+              Importar
             </button>
             <input id="input-import-backup" type="file" accept=".json,application/json" hidden />
-            <button id="btn-open-import-pdf" class="btn btn-primary">
+            <button id="btn-open-gallery" class="btn btn-secondary btn-sm" title="Importar modelos prontos gratuitos">
+              ✨ Modelos Prontos
+            </button>
+            <button id="btn-open-import-pdf" class="btn btn-primary btn-sm">
               + Importar PDF
             </button>
           </div>
@@ -44,9 +66,12 @@
             </div>
 
             <div class="home-filters">
-              <input id="search-input" type="search" class="input" placeholder="Buscar por nome ou sistema..." />
+              <input id="search-input" type="search" class="input" placeholder="Buscar nome, sistema, campanha ou tag..." />
               <select id="filter-system" class="input select-sm">
                 <option value="">Todos os sistemas</option>
+              </select>
+              <select id="filter-campaign" class="input select-sm">
+                <option value="">Todas as campanhas</option>
               </select>
               <button id="btn-new-character" class="btn btn-accent">
                 + Novo Personagem
@@ -63,7 +88,7 @@
       <div id="view-sheet" class="view hidden">
         <header class="topbar topbar-compact no-print">
           <div class="toolbar-group">
-            <button id="sheet-btn-back" class="btn btn-ghost">← Voltar</button>
+            <button id="sheet-btn-back" class="btn btn-ghost btn-sm">← Voltar</button>
             <input id="sheet-char-name" class="inline-title-input" type="text" placeholder="Nome do personagem" />
             <span id="sheet-system-badge" class="pill"></span>
           </div>
@@ -72,22 +97,36 @@
             <span id="sheet-save-status" class="save-status">Salvo</span>
 
             <div class="zoom-controls">
+              <button id="sheet-btn-undo" class="btn btn-icon" title="Desfazer (Ctrl+Z)" disabled>↶</button>
+              <button id="sheet-btn-redo" class="btn btn-icon" title="Refazer (Ctrl+Y)" disabled>↷</button>
+            </div>
+
+            <div class="zoom-controls">
               <button id="sheet-zoom-out" class="btn btn-icon" title="Diminuir zoom">−</button>
               <span id="sheet-zoom-label" class="zoom-label">100%</span>
               <button id="sheet-zoom-in" class="btn btn-icon" title="Aumentar zoom">+</button>
               <button id="sheet-zoom-fit" class="btn btn-ghost btn-sm" title="Ajustar à largura">Ajustar</button>
             </div>
 
+            <button id="sheet-btn-drawer" class="btn btn-accent btn-sm" title="Abrir Rolador de Dados, PV, Condições e Versões">
+              🎲 Mesa
+            </button>
             <button id="sheet-btn-highlight" class="btn btn-ghost btn-sm" title="Destacar bordas dos campos">
               Campos
             </button>
             <button id="sheet-btn-edit-template" class="btn btn-secondary btn-sm" title="Consertar posições de campos deste modelo">
-              Consertar Modelo
+              Consertar
+            </button>
+            <button id="sheet-btn-share" class="btn btn-secondary btn-sm" title="Compartilhar link ou QR Code da ficha">
+              🔗 Link/QR
             </button>
             <button id="sheet-btn-export" class="btn btn-secondary btn-sm" title="Exportar JSON apenas deste personagem">
-              Exportar
+              JSON
             </button>
-            <button id="sheet-btn-print" class="btn btn-primary btn-sm" title="Imprimir ou Salvar como PDF">
+            <button id="sheet-btn-export-pdf" class="btn btn-secondary btn-sm" title="Baixar PDF preenchido de verdade">
+              📄 PDF
+            </button>
+            <button id="sheet-btn-print" class="btn btn-primary btn-sm" title="Imprimir">
               Imprimir
             </button>
           </div>
@@ -95,21 +134,118 @@
 
         <div id="sheet-page-nav" class="page-nav no-print hidden"></div>
 
-        <main id="sheet-canvas-area" class="sheet-viewport">
-          <div id="sheet-pages" class="pages-stack"></div>
-        </main>
+        <div class="sheet-layout">
+          <main id="sheet-canvas-area" class="sheet-viewport">
+            <div id="sheet-pages" class="pages-stack"></div>
+          </main>
+
+          <!-- COLLAPSIBLE SESSION DRAWER -->
+          <aside id="sheet-drawer" class="session-drawer no-print hidden">
+            <div class="drawer-tabs">
+              <button type="button" class="drawer-tab active" data-dtab="dice">🎲 Dados</button>
+              <button type="button" class="drawer-tab" data-dtab="tracker">❤️ Sessão</button>
+              <button type="button" class="drawer-tab" data-dtab="snapshots">🕒 Versões</button>
+            </div>
+
+            <!-- TAB: DICE -->
+            <div id="drawer-panel-dice" class="drawer-panel">
+              <div class="dice-input-row">
+                <input id="dice-expr-input" class="input" type="text" value="1d20" placeholder="Ex: 1d20+5, 4d6kh3" />
+                <select id="dice-mode-select" class="input select-xs" title="Modo de rolagem">
+                  <option value="normal">Normal</option>
+                  <option value="adv">Vantagem</option>
+                  <option value="dis">Desvant.</option>
+                </select>
+                <button id="btn-dice-roll" type="button" class="btn btn-primary btn-sm">Rolar</button>
+              </div>
+
+              <div class="quick-dice-grid">
+                <button type="button" class="btn btn-secondary btn-xs" data-quick-die="d4">d4</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-quick-die="d6">d6</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-quick-die="d8">d8</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-quick-die="d10">d10</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-quick-die="d12">d12</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-quick-die="d20">d20</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-quick-die="d100">d100</button>
+              </div>
+
+              <div id="dice-last-result" class="dice-result-box">
+                <span class="muted">Role um dado para ver o resultado</span>
+              </div>
+
+              <div class="drawer-section">
+                <h4>Macros do Personagem</h4>
+                <div id="dice-macros-list" class="macros-list"></div>
+                <div class="macro-add-row">
+                  <input id="macro-name-input" class="input input-sm" type="text" placeholder="Nome (ex: Espada)" />
+                  <input id="macro-expr-input" class="input input-sm" type="text" placeholder="1d20+6" />
+                  <button id="btn-add-macro" type="button" class="btn btn-secondary btn-sm">+</button>
+                </div>
+              </div>
+
+              <div class="drawer-section">
+                <h4>Histórico</h4>
+                <div id="dice-history-list" class="roll-history-list"></div>
+              </div>
+            </div>
+
+            <!-- TAB: SESSION TRACKER -->
+            <div id="drawer-panel-tracker" class="drawer-panel hidden">
+              <div id="tracker-bars" class="tracker-bars"></div>
+
+              <div class="drawer-section">
+                <h4>Condições Ativas</h4>
+                <div id="tracker-conditions" class="conditions-grid"></div>
+                <div class="inline-add-row">
+                  <input id="tracker-custom-condition" class="input input-sm" type="text" placeholder="Nova condição..." />
+                  <button id="btn-add-condition" type="button" class="btn btn-secondary btn-sm">+</button>
+                </div>
+              </div>
+
+              <div class="drawer-section">
+                <h4>Recursos & Slots</h4>
+                <div id="tracker-counters" class="counters-list"></div>
+                <div class="inline-add-row">
+                  <input id="counter-name-input" class="input input-sm" type="text" placeholder="Ex: Magias Nv.1" />
+                  <input id="counter-max-input" class="input input-xs" type="number" min="1" max="999" value="4" title="Máximo" />
+                  <button id="btn-add-counter" type="button" class="btn btn-secondary btn-sm">+</button>
+                </div>
+              </div>
+
+              <div class="drawer-section">
+                <h4>Anotações da Sessão</h4>
+                <textarea id="tracker-session-notes" class="input session-notes-area" rows="5" placeholder="Diário, NPCs, pistas, loot..."></textarea>
+              </div>
+            </div>
+
+            <!-- TAB: SNAPSHOTS -->
+            <div id="drawer-panel-snapshots" class="drawer-panel hidden">
+              <p class="hint">Salve versões do personagem (ex.: "Nível 3", "Antes do chefe") para restaurar quando quiser.</p>
+              <div class="inline-add-row">
+                <input id="snapshot-name-input" class="input input-sm" type="text" placeholder="Nome da versão..." />
+                <button id="btn-save-snapshot" type="button" class="btn btn-primary btn-sm">Salvar</button>
+              </div>
+              <div id="snapshots-list" class="snapshots-list"></div>
+            </div>
+          </aside>
+        </div>
       </div>
 
       <!-- TEMPLATE EDITOR VIEW (FIX MODE) -->
       <div id="view-editor" class="view hidden">
         <header class="topbar topbar-compact no-print">
           <div class="toolbar-group">
-            <button id="editor-btn-back" class="btn btn-ghost">← Voltar</button>
+            <button id="editor-btn-back" class="btn btn-ghost btn-sm">← Voltar</button>
             <input id="editor-tpl-name" class="inline-title-input" type="text" placeholder="Nome do modelo" />
             <input id="editor-tpl-system" class="inline-subtitle-input" type="text" placeholder="Sistema (ex: D&D 5e)" />
           </div>
 
           <div class="toolbar-group">
+            <div class="zoom-controls">
+              <button id="editor-btn-undo" class="btn btn-icon" title="Desfazer (Ctrl+Z)" disabled>↶</button>
+              <button id="editor-btn-redo" class="btn btn-icon" title="Refazer (Ctrl+Y)" disabled>↷</button>
+            </div>
+
             <div class="tool-switcher" title="Clique em uma ferramenta e depois na folha para criar um campo">
               <button class="btn btn-sm btn-ghost active" data-tool="select">Selecionar</button>
               <button class="btn btn-sm btn-ghost" data-tool="text">+ Texto</button>
@@ -117,6 +253,10 @@
               <button class="btn btn-sm btn-ghost" data-tool="checkbox">+ Check</button>
               <button class="btn btn-sm btn-ghost" data-tool="image">+ Imagem</button>
             </div>
+
+            <button id="editor-btn-snap" class="btn btn-ghost btn-sm" title="Ativar grade e alinhamento automático (0.5%)">
+              ⊞ Grade
+            </button>
 
             <div class="zoom-controls">
               <button id="editor-zoom-out" class="btn btn-icon">−</button>
@@ -137,9 +277,13 @@
             <h3>Propriedades do Campo</h3>
             <div id="inspector-empty" class="inspector-empty">
               <p>Clique em um campo na ficha para editar, mover ou redimensionar.</p>
-              <p class="hint">Dica: use <strong>+ Texto</strong>, <strong>+ Área</strong> ou <strong>+ Check</strong> na barra superior e clique na página para criar campos que faltam no PDF.</p>
+              <p class="hint">
+                Dicas: segure <strong>Shift</strong> ao clicar para selecionar vários campos, use as <strong>setas do teclado</strong> para ajuste fino e <strong>Ctrl+Z</strong> para desfazer.
+              </p>
             </div>
             <div id="inspector-form" class="inspector-form hidden">
+              <div id="inspector-multi-note" class="status-banner hidden"></div>
+
               <label class="field-label">
                 Nome / Rótulo
                 <input id="insp-name" class="input" type="text" />
@@ -168,6 +312,32 @@
                   </select>
                 </label>
               </div>
+              <div class="insp-row insp-checks">
+                <label class="field-label">
+                  Cor
+                  <input id="insp-color" class="input input-color" type="color" value="#111827" />
+                </label>
+                <label class="check-inline">
+                  <input id="insp-bold" type="checkbox" /> Negrito
+                </label>
+                <label class="check-inline" title="Cobre texto fixo de PDFs estáticos">
+                  <input id="insp-opaque" type="checkbox" /> Fundo branco
+                </label>
+              </div>
+
+              <label class="field-label" title="Use @nome_do_campo e funções como mod(), floor(), min(), max()">
+                Fórmula automática (opcional)
+                <input id="insp-formula" class="input" type="text" placeholder="Ex: +mod(@forca)" />
+              </label>
+
+              <label class="check-inline">
+                <input id="insp-rollable" type="checkbox" /> Campo rolável (exibe botão 🎲)
+              </label>
+              <label id="insp-roll-formula-wrap" class="field-label hidden">
+                Expressão de rolagem
+                <input id="insp-roll-formula" class="input" type="text" placeholder="1d20+@self" />
+              </label>
+
               <div class="insp-row">
                 <label class="field-label">
                   X (%)
@@ -250,6 +420,17 @@
             <select id="new-char-template" class="input" required></select>
           </label>
 
+          <div class="insp-row">
+            <label class="field-label">
+              Campanha / Pasta (opcional)
+              <input id="new-char-campaign" class="input" type="text" placeholder="Ex: Curse of Strahd" />
+            </label>
+            <label class="field-label">
+              Tags (separadas por vírgula)
+              <input id="new-char-tags" class="input" type="text" placeholder="Ex: Ladino, Nv 3" />
+            </label>
+          </div>
+
           <div class="modal-footer">
             <button type="button" class="btn btn-ghost modal-close" data-close="modal-new-char">Cancelar</button>
             <button type="submit" class="btn btn-primary">Criar Ficha</button>
@@ -258,9 +439,136 @@
       </div>
     </div>
 
+    <!-- MODAL: STARTER TEMPLATES GALLERY -->
+    <div id="modal-gallery" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal modal-lg">
+        <div class="modal-header">
+          <h2>✨ Galeria de Modelos Prontos</h2>
+          <button class="btn btn-icon modal-close" data-close="modal-gallery">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="hint">Importe modelos originais já configurados com fórmulas automáticas e campos roláveis em 1 clique:</p>
+          <div id="gallery-list" class="gallery-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: SHARE LINK & QR CODE -->
+    <div id="modal-share" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>🔗 Compartilhar Ficha</h2>
+          <button class="btn btn-icon modal-close" data-close="modal-share">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="hint">Envie este link ou escaneie o QR Code no celular/PC de quem já possui o mesmo modelo importado.</p>
+          <div class="qr-wrap">
+            <canvas id="share-qr-canvas"></canvas>
+          </div>
+          <div id="share-warning" class="status-banner hidden"></div>
+          <div class="inline-add-row">
+            <input id="share-url-input" class="input" type="text" readonly />
+            <button id="btn-copy-share-url" type="button" class="btn btn-primary btn-sm">Copiar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: CLOUD BACKUP -->
+    <div id="modal-cloud" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal modal-lg">
+        <div class="modal-header">
+          <h2>☁️ Backup em Nuvem (Grátis / Sem Servidor)</h2>
+          <button class="btn btn-icon modal-close" data-close="modal-cloud">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="cloud-section">
+            <h3>1. Pasta Local Sincronizada (Google Drive / OneDrive)</h3>
+            <p class="hint">Salve ou carregue seu backup direto de um arquivo na pasta do Google Drive ou OneDrive no seu computador.</p>
+            <div class="toolbar-group">
+              <button id="btn-fs-save" type="button" class="btn btn-primary btn-sm">💾 Salvar em Arquivo Local</button>
+              <button id="btn-fs-load" type="button" class="btn btn-secondary btn-sm">📂 Carregar de Arquivo Local</button>
+            </div>
+          </div>
+
+          <hr class="divider" />
+
+          <div class="cloud-section">
+            <h3>2. GitHub Gist Privado (PC ↔ Celular)</h3>
+            <p class="hint">Crie um Personal Access Token no GitHub com permissão <code>gist</code>. Seus dados ficam salvos apenas na sua conta.</p>
+            <label class="field-label">
+              GitHub Token (salvo apenas neste navegador)
+              <input id="gist-token" class="input" type="password" placeholder="ghp_..." />
+            </label>
+            <label class="field-label">
+              ID do Gist (deixe em branco para criar um novo no primeiro envio)
+              <input id="gist-id" class="input" type="text" placeholder="Ex: a1b2c3d4e5f6..." />
+            </label>
+            <div class="toolbar-group">
+              <button id="btn-gist-push" type="button" class="btn btn-primary btn-sm">⬆️ Enviar Backup pro Gist</button>
+              <button id="btn-gist-pull" type="button" class="btn btn-secondary btn-sm">⬇️ Restaurar do Gist</button>
+            </div>
+            <div id="gist-status" class="status-banner hidden"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: LIVE TABLE P2P -->
+    <div id="modal-live" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal modal-lg">
+        <div class="modal-header">
+          <h2>📡 Mesa ao Vivo P2P (Modo Mestre & Jogadores)</h2>
+          <button class="btn btn-icon modal-close" data-close="modal-live">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="live-setup-panel">
+            <p class="hint">Conexão direta ponto-a-ponto (WebRTC). O Mestre cria uma sala e vê PV, condições e rolagens de dados dos jogadores em tempo real.</p>
+            <div class="live-modes-grid">
+              <div class="live-mode-card">
+                <h3>👑 Sou o Mestre</h3>
+                <p class="muted small">Crie uma sala e passe o código para os jogadores.</p>
+                <div class="inline-add-row">
+                  <input id="live-custom-code" class="input input-sm" type="text" maxlength="8" placeholder="Código opcional" />
+                  <button id="btn-live-host" type="button" class="btn btn-primary btn-sm">Criar Sala</button>
+                </div>
+              </div>
+              <div class="live-mode-card">
+                <h3>⚔️ Sou Jogador</h3>
+                <p class="muted small">Entre na sala do Mestre para sincronizar PV e rolagens.</p>
+                <div class="inline-add-row">
+                  <input id="live-join-code" class="input input-sm" type="text" maxlength="8" placeholder="Código da sala" />
+                  <button id="btn-live-join" type="button" class="btn btn-accent btn-sm">Entrar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="live-connected-panel" class="hidden">
+            <div class="live-connected-bar">
+              <div>
+                <strong id="live-role-label">Conectado</strong> — Sala: <code id="live-room-code-display" class="room-code-pill"></code>
+              </div>
+              <button id="btn-live-disconnect" type="button" class="btn btn-danger btn-sm">Desconectar</button>
+            </div>
+
+            <div id="live-host-players-wrap" class="drawer-section">
+              <h4>Jogadores Conectados</h4>
+              <div id="live-players-list" class="live-players-grid"></div>
+            </div>
+
+            <div class="drawer-section">
+              <h4>Feed de Rolagens da Mesa</h4>
+              <div id="live-rolls-list" class="roll-history-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- TOAST CONTAINER -->
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./js/app.js?v=3"></script>
   </body>
 </html>
