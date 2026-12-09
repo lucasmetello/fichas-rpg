@@ -1,14 +1,22 @@
 /**
  * Compartilhamento de ficha via hash na URL (#share=...) usando CompressionStream (gzip)
- * e geração de QR Code client-side.
+ * e geração de QR Code 100% offline usando ./vendor/qrcode.js.
  */
 
-const QRCODE_CDN = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm';
+const QRCODE_LOCAL = new URL('../vendor/qrcode.js', import.meta.url).href;
 let qrLibPromise = null;
 
-async function getQrLib() {
+function loadQrLib() {
+  if (window.qrcode) return Promise.resolve(window.qrcode);
   if (!qrLibPromise) {
-    qrLibPromise = import(QRCODE_CDN).then((m) => m.default || m);
+    qrLibPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = QRCODE_LOCAL;
+      script.async = true;
+      script.onload = () => (window.qrcode ? resolve(window.qrcode) : reject(new Error('qrcode.js não carregou.')));
+      script.onerror = () => reject(new Error('Falha ao carregar vendor/qrcode.js.'));
+      document.head.appendChild(script);
+    });
   }
   return qrLibPromise;
 }
@@ -59,7 +67,6 @@ async function decompressString(encoded) {
 }
 
 export async function createShareUrl(character, template) {
-  // Remove imagens dataURL muito grandes para manter o link/QR leve
   const cleanValues = {};
   let strippedImages = 0;
   for (const [k, v] of Object.entries(character.values || {})) {
@@ -102,11 +109,34 @@ export async function parseShareHash(hashStr = window.location.hash) {
 }
 
 export async function renderQrToCanvas(canvas, text) {
-  const QRCode = await getQrLib();
-  await QRCode.toCanvas(canvas, text, {
-    width: 240,
-    margin: 2,
-    color: { dark: '#111827', light: '#ffffff' },
-    errorCorrectionLevel: 'L',
-  });
+  const qrcode = await loadQrLib();
+  const qr = qrcode(0, 'L');
+  qr.addData(text);
+  qr.make();
+
+  const count = qr.getModuleCount();
+  const quiet = 3;
+  const totalModules = count + quiet * 2;
+  const size = 240;
+  const cell = size / totalModules;
+
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#111827';
+
+  for (let r = 0; r < count; r++) {
+    for (let c = 0; c < count; c++) {
+      if (qr.isDark(r, c)) {
+        ctx.fillRect(
+          Math.floor((c + quiet) * cell),
+          Math.floor((r + quiet) * cell),
+          Math.ceil(cell),
+          Math.ceil(cell)
+        );
+      }
+    }
+  }
 }

@@ -1681,3 +1681,206 @@ select.pdf-field {
     border-top: 1px solid var(--border);
   }
 }
+
+
+/* =========================================================
+   FILOSOFIA "LÁPIS E PAPEL" — CALMA, MOBILE E GAVETA
+   ========================================================= */
+
+.prep-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.gentle-reminder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.gentle-reminder-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-filters-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.home-filters-bar input[type='search'] {
+  flex: 1;
+  min-width: 200px;
+}
+
+.card-clickable {
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card-clickable:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.card-clickable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card-del-btn:hover {
+  color: var(--danger);
+}
+
+/* Menu "Mais" e "Guardar na gaveta" */
+
+.menu-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.menu-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.menu-row-btn,
+.menu-row-static {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  text-align: left;
+}
+
+.menu-row-btn {
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.menu-row-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.storage-status-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.gaveta-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gaveta-card-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.gaveta-card-btn:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.gaveta-card-btn strong {
+  font-size: 14px;
+}
+
+.gaveta-card-btn span {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* Botão flutuante de dados para o celular na mesa */
+
+.fab-dice {
+  display: none;
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 45;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-size: 24px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  place-items: center;
+}
+
+@media (max-width: 760px) {
+  .hide-mobile {
+    display: none !important;
+  }
+
+  .fab-dice {
+    display: grid;
+  }
+
+  .topbar {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  .btn {
+    min-height: 38px;
+  }
+
+  .inline-title-input {
+    max-width: 150px;
+  }
+}

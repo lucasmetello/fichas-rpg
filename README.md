@@ -1,36 +1,29 @@
-# Fichas RPG — Grimório Local
+# Fichas RPG
 
-Web App estático (PWA offline) para importar fichas de RPG em PDF editável ou estático, criar múltiplos personagens de sistemas diferentes e jogar direto no navegador — **100% gratuito no GitHub Pages, sem backend e sem build**.
+> *"Uma ficha que abre sem internet, guarda o que você escreve e nunca te pede nada em troca."*
 
-## Funcionalidades
-- **Importa PDFs editáveis (AcroForms) ou estáticos:** lê páginas, caixas de texto, áreas multilinha, checkboxes e listas automaticamente.
-- **Galeria de Modelos Prontos:** importe fichas originais (Fantasia D20, Investigação/Terror e Sci-Fi/Cyberpunk) em 1 clique, já com fórmulas e campos roláveis.
-- **Rolador de Dados & Painel de Mesa:**
-  - Suporta notação completa (`1d20+5`, `4d6kh3`, `2d20kl1`, vantagem/desvantagem, críticos/falhas).
-  - Macros por personagem e **campos roláveis** clicáveis direto na ficha.
-  - Rastreador de sessão: PV, PM/PE, Sanidade, condições ativas, contadores de recursos/slots e anotações.
-  - **Versões (Snapshots):** salve e restaure pontos de restauração do personagem (ex.: *"Nível 3"*).
-- **Campos Calculados (Fórmulas):** calcule modificadores e totais automaticamente (ex.: `+mod(@forca)`, `floor(@nivel/2)`).
-- **Editor de Modelo Avançado:** arraste, redimensione, grade com alinhamento (snap), seleção múltipla (`Shift+Clique`), ajuste fino com setas do teclado, `Ctrl+Z` / `Ctrl+Y`, cor do texto, negrito e fundo branco opaco.
-- **Exportar PDF Preenchido de Verdade:** gera e baixa um `.pdf` real preenchido no navegador com `pdf-lib` (além de impressão limpa e JSON).
-- **Campanhas, Tags, Retratos e Temas:** organize por campanha/tags, veja o retrato do personagem no card e escolha entre 5 temas visuais (Escuro, Claro, Medieval, Terror, Cyberpunk).
-- **PWA Instalável e Offline:** funciona sem internet após o primeiro acesso.
-- **Compartilhamento e Backup sem Servidor:**
-  - Link compartilhável comprimido na URL + **QR Code**.
-  - Backup em arquivo `.json`, pasta sincronizada local (File System Access API) ou **GitHub Gist privado**.
-  - **Mesa ao Vivo P2P (WebRTC):** Modo Mestre e Jogadores com PV, condições e rolagens de dados em tempo real.
+Web App estático (PWA 100% offline, **zero CDN e zero servidor**) pensado com a filosofia do **lápis e papel**: abrir, jogar, fechar. Funciona gratuitamente no GitHub Pages.
+
+## Filosofia e Funcionalidades
+- **100% Offline de verdade:** todas as bibliotecas (`pdf.js`, `pdf-lib`, `qrcode`) vivem na pasta `vendor/` do próprio repositório e são cacheadas pelo Service Worker. Funciona até no ônibus a caminho da casa do mestre.
+- **Armazenamento Persistente:** solicita `navigator.storage.persist()` para que o navegador não apague suas fichas automaticamente.
+- **Guardar na gaveta:** baixe um único arquivo com todas as suas fichas para mandar por e-mail, WhatsApp ou pendrive:
+  - **Fotocópia autocontida (`.html`):** abre e imprime em qualquer navegador sem precisar do app — e também pode ser reimportada de volta aqui.
+  - **Formato aberto e documentado (`.json`):** legível em qualquer editor de texto daqui a 20 anos (veja [FORMATO.md](./FORMATO.md)).
+  - **Lembrete gentil:** avisa discretamente quando faz tempo que você não guarda uma cópia.
+- **Interface Lápis e Papel:**
+  - **Tela inicial:** uma pilha limpa de fichas. Clicou, abriu.
+  - **Modo Mesa:** ficha grande, rolador de dados (`1d20+5`, `4d6kh3`, vantagem/desvantagem), campos roláveis, PV/PM/Sanidade, condições, anotações, versões (snapshots) e botão **Imprimir** sempre visível.
+  - **Emprestar ficha:** compartilhe uma cópia por **Link ou QR Code** (gerado 100% offline).
+  - **Modo Preparação (no menu `⋯ Mais`):** importe fichas em PDF (AcroForms ou estáticas), escolha modelos prontos offline e ajuste campos no Editor de Modelo (grade, seleção múltipla, `Ctrl+Z`, fórmulas automáticas).
 
 ## Como testar localmente
-Como o app usa ES Modules (`<script type="module">`), abra-o através de um servidor local simples:
-
 ```powershell
 python -m http.server 8000
 ```
-
-Depois acesse: `http://localhost:8000`
+Acesse `http://localhost:8000`.
 
 ## Como publicar no GitHub Pages (sem build!)
-1. Envie todos os arquivos do projeto para a branch `main` do seu repositório no GitHub.
-2. Vá em **Settings → Pages**.
-3. Em **Source**, escolha **Deploy from a branch**, selecione `main` e `/ (root)`, e clique em **Save**.
-4. Em ~1 minuto seu app estará no ar em `https://SEU-USUARIO.github.io/fichas-rpg/`.
+1. Envie todos os arquivos do repositório (incluindo `vendor/`) para a branch `main`.
+2. Vá em **Settings → Pages** → **Deploy from a branch** → `main` e `/ (root)`.
+3. Em ~1 minuto seu app estará no ar e pronto para instalar offline.

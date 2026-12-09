@@ -8,7 +8,7 @@ import { createSessionDrawer, ensureSessionDefaults } from './sessionDrawer.js';
 const BASE_PAGE_WIDTH = 900;
 const MAX_HISTORY = 50;
 
-export function createSheetView({ onBack, onOpenEditor, onShare, onLiveState, onLiveRoll, onToast }) {
+export function createSheetView({ onBack, onOpenEditor, onShare, onToast }) {
   const viewEl = document.getElementById('view-sheet');
   const pagesEl = document.getElementById('sheet-pages');
   const pageNavEl = document.getElementById('sheet-page-nav');
@@ -21,8 +21,15 @@ export function createSheetView({ onBack, onOpenEditor, onShare, onLiveState, on
   const btnUndo = document.getElementById('sheet-btn-undo');
   const btnRedo = document.getElementById('sheet-btn-redo');
   const btnDrawer = document.getElementById('sheet-btn-drawer');
+  const btnFabDice = document.getElementById('sheet-fab-dice');
+  const btnSheetMore = document.getElementById('sheet-btn-more');
+  const modalSheetMore = document.getElementById('modal-sheet-more');
   const btnExportPdf = document.getElementById('sheet-btn-export-pdf');
   const btnShare = document.getElementById('sheet-btn-share');
+
+  function closeMoreModal() {
+    if (modalSheetMore) modalSheetMore.classList.add('hidden');
+  }
 
   let currentChar = null;
   let currentTemplate = null;
@@ -41,7 +48,6 @@ export function createSheetView({ onBack, onOpenEditor, onShare, onLiveState, on
   const sessionDrawer = createSessionDrawer({
     onChange: () => {
       scheduleSave();
-      broadcastPlayerState();
     },
     onRestoreSnapshot: (snap) => {
       if (!currentChar) return;
@@ -51,27 +57,13 @@ export function createSheetView({ onBack, onOpenEditor, onShare, onLiveState, on
       sessionDrawer.bindCharacter(currentChar);
       pushValueHistory(true);
       scheduleSave();
-      broadcastPlayerState();
       onToast(`Ficha restaurada para "${snap.name}"!`, 'success');
-    },
-    onRollBroadcast: (rollRes) => {
-      if (onLiveRoll && currentChar) {
-        onLiveRoll(rollRes, currentChar.name || 'Jogador');
-      }
     },
     onToast,
   });
 
   function broadcastPlayerState() {
-    if (!onLiveState || !currentChar) return;
-    onLiveState({
-      name: currentChar.name || 'Sem nome',
-      system: currentTemplate?.system || '',
-      hp: currentChar.session?.hp || { current: 0, max: 0 },
-      mp: currentChar.session?.mp || { current: 0, max: 0 },
-      san: currentChar.session?.san || { current: 0, max: 0 },
-      conditions: currentChar.session?.conditions || [],
-    });
+    // Reservado para futuras extensões opcionais
   }
 
   function pushValueHistory(immediate = false) {
@@ -479,11 +471,15 @@ export function createSheetView({ onBack, onOpenEditor, onShare, onLiveState, on
   if (btnUndo) btnUndo.addEventListener('click', undoValues);
   if (btnRedo) btnRedo.addEventListener('click', redoValues);
 
-  if (btnDrawer) {
-    btnDrawer.addEventListener('click', () => {
-      const openState = sessionDrawer.toggle();
-      btnDrawer.classList.toggle('active', openState);
-    });
+  const toggleDrawer = () => {
+    const openState = sessionDrawer.toggle();
+    if (btnDrawer) btnDrawer.classList.toggle('active', openState);
+  };
+
+  if (btnDrawer) btnDrawer.addEventListener('click', toggleDrawer);
+  if (btnFabDice) btnFabDice.addEventListener('click', toggleDrawer);
+  if (btnSheetMore && modalSheetMore) {
+    btnSheetMore.addEventListener('click', () => modalSheetMore.classList.remove('hidden'));
   }
 
   document.getElementById('sheet-zoom-out').addEventListener('click', () => setZoom(zoom - 0.15));
@@ -501,6 +497,7 @@ export function createSheetView({ onBack, onOpenEditor, onShare, onLiveState, on
 
   document.getElementById('sheet-btn-edit-template').addEventListener('click', async () => {
     if (!currentTemplate || !currentChar) return;
+    closeMoreModal();
     await flushSave();
     const tplId = currentTemplate.id;
     const charId = currentChar.id;
@@ -511,6 +508,7 @@ export function createSheetView({ onBack, onOpenEditor, onShare, onLiveState, on
   if (btnShare) {
     btnShare.addEventListener('click', async () => {
       if (!currentChar || !currentTemplate) return;
+      closeMoreModal();
       await flushSave();
       if (onShare) onShare(currentChar, currentTemplate);
     });
@@ -518,6 +516,7 @@ export function createSheetView({ onBack, onOpenEditor, onShare, onLiveState, on
 
   document.getElementById('sheet-btn-export').addEventListener('click', async () => {
     if (!currentChar) return;
+    closeMoreModal();
     await flushSave();
     try {
       const backup = await exportCharacterBackup(currentChar.id);
@@ -532,6 +531,7 @@ export function createSheetView({ onBack, onOpenEditor, onShare, onLiveState, on
   if (btnExportPdf) {
     btnExportPdf.addEventListener('click', async () => {
       if (!currentChar || !currentTemplate) return;
+      closeMoreModal();
       await flushSave();
       btnExportPdf.disabled = true;
       const oldText = btnExportPdf.textContent;

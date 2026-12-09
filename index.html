@@ -3,131 +3,102 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Fichas RPG — Grimório Local</title>
+    <title>Fichas RPG — Lápis e Papel Offline</title>
     <meta name="theme-color" content="#8b5cf6" />
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <link rel="stylesheet" href="./styles.css?v=3" />
+    <link rel="stylesheet" href="./styles.css?v=4" />
   </head>
   <body>
     <div id="app">
-      <!-- HOME VIEW -->
+      <!-- HOME VIEW: PILHA DE FICHAS -->
       <div id="view-home" class="view">
         <header class="topbar">
           <div class="brand">
             <span class="brand-icon" aria-hidden="true">🎲</span>
             <div>
               <h1>Fichas RPG</h1>
-              <p class="subtitle">Grimório local offline com dados, fórmulas e mesa P2P</p>
+              <p class="subtitle">Abre sem internet, guarda o que você escreve</p>
             </div>
           </div>
           <div class="topbar-actions">
-            <select id="select-theme" class="input select-sm" title="Tema visual" aria-label="Tema visual">
-              <option value="dark">🌙 Escuro</option>
-              <option value="light">☀️ Claro</option>
-              <option value="medieval">📜 Medieval</option>
-              <option value="horror">🩸 Terror</option>
-              <option value="cyberpunk">⚡ Cyberpunk</option>
-            </select>
-            <button id="btn-install-pwa" class="btn btn-accent btn-sm hidden" title="Instalar aplicativo para uso offline">
-              📲 Instalar App
+            <button id="btn-open-drawer-backup" class="btn btn-secondary" title="Baixar uma cópia de todas as suas fichas">
+              Guardar na gaveta
             </button>
-            <button id="btn-open-live-table" class="btn btn-secondary btn-sm" title="Mesa ao vivo P2P (Modo Mestre / Jogador)">
-              <span id="live-status-dot" class="status-dot"></span> Mesa P2P
+            <button id="btn-new-character" class="btn btn-primary">
+              + Nova Ficha
             </button>
-            <button id="btn-open-cloud-backup" class="btn btn-secondary btn-sm" title="Sincronizar com pasta local ou GitHub Gist">
-              ☁️ Nuvem
-            </button>
-            <button id="btn-export-backup" class="btn btn-secondary btn-sm" title="Baixar arquivo .json com todos os modelos e personagens">
-              Exportar
-            </button>
-            <button id="btn-import-backup" class="btn btn-secondary btn-sm" title="Restaurar backup completo ou personagem individual (.json)">
-              Importar
-            </button>
-            <input id="input-import-backup" type="file" accept=".json,application/json" hidden />
-            <button id="btn-open-gallery" class="btn btn-secondary btn-sm" title="Importar modelos prontos gratuitos">
-              ✨ Modelos Prontos
-            </button>
-            <button id="btn-open-import-pdf" class="btn btn-primary btn-sm">
-              + Importar PDF
+            <button id="btn-home-more" class="btn btn-ghost" title="Preparação, restaurar cópia, tema e opções" aria-label="Mais opções">
+              ⋯ Mais
             </button>
           </div>
         </header>
 
         <main class="home-main">
-          <div class="home-toolbar">
-            <div class="tabs" role="tablist">
-              <button class="tab active" data-tab="characters" role="tab" aria-selected="true">
-                Personagens <span id="count-characters" class="badge">0</span>
-              </button>
-              <button class="tab" data-tab="templates" role="tab" aria-selected="false">
-                Modelos (Sistemas) <span id="count-templates" class="badge">0</span>
-              </button>
+          <!-- Lembrete gentil de cópia -->
+          <div id="backup-reminder-banner" class="gentle-reminder hidden" role="status">
+            <span>Faz tempo que você não guarda uma cópia das suas fichas.</span>
+            <div class="gentle-reminder-actions">
+              <button id="btn-reminder-backup" type="button" class="btn btn-secondary btn-sm">Guardar na gaveta</button>
+              <button id="btn-reminder-dismiss" type="button" class="btn btn-ghost btn-sm" title="Lembrar depois" aria-label="Fechar lembrete">✕</button>
             </div>
+          </div>
 
-            <div class="home-filters">
-              <input id="search-input" type="search" class="input" placeholder="Buscar nome, sistema, campanha ou tag..." />
-              <select id="filter-system" class="input select-sm">
-                <option value="">Todos os sistemas</option>
-              </select>
-              <select id="filter-campaign" class="input select-sm">
-                <option value="">Todas as campanhas</option>
-              </select>
-              <button id="btn-new-character" class="btn btn-accent">
-                + Novo Personagem
-              </button>
-            </div>
+          <!-- Filtros discretos (aparecem quando há fichas) -->
+          <div id="home-filters-bar" class="home-filters-bar hidden">
+            <input id="search-input" type="search" class="input" placeholder="Buscar ficha..." aria-label="Buscar ficha" />
+            <select id="filter-system" class="input select-sm hidden" aria-label="Filtrar por sistema">
+              <option value="">Todos os sistemas</option>
+            </select>
+            <select id="filter-campaign" class="input select-sm hidden" aria-label="Filtrar por campanha">
+              <option value="">Todas as campanhas</option>
+            </select>
           </div>
 
           <section id="panel-characters" class="card-grid" aria-live="polite"></section>
-          <section id="panel-templates" class="card-grid hidden" aria-live="polite"></section>
         </main>
       </div>
 
-      <!-- CHARACTER SHEET VIEW (FILL MODE) -->
+      <!-- PREPARATION MODE VIEW (MODELOS & PDFs) -->
+      <div id="view-prep" class="view hidden">
+        <header class="topbar topbar-compact">
+          <div class="toolbar-group">
+            <button id="prep-btn-back" class="btn btn-ghost btn-sm">← Fichas</button>
+            <div>
+              <h2 class="prep-title">Modo Preparação</h2>
+              <p class="subtitle">Importe PDFs de sistemas e ajuste campos antes da mesa</p>
+            </div>
+          </div>
+          <div class="toolbar-group">
+            <button id="btn-open-gallery" class="btn btn-secondary btn-sm">✨ Modelos Prontos</button>
+            <button id="btn-open-import-pdf" class="btn btn-primary btn-sm">+ Importar PDF</button>
+          </div>
+        </header>
+
+        <main class="home-main">
+          <section id="panel-templates" class="card-grid" aria-live="polite"></section>
+        </main>
+      </div>
+
+      <!-- CHARACTER SHEET VIEW (MODO MESA) -->
       <div id="view-sheet" class="view hidden">
         <header class="topbar topbar-compact no-print">
           <div class="toolbar-group">
-            <button id="sheet-btn-back" class="btn btn-ghost btn-sm">← Voltar</button>
+            <button id="sheet-btn-back" class="btn btn-ghost btn-sm">← Fichas</button>
             <input id="sheet-char-name" class="inline-title-input" type="text" placeholder="Nome do personagem" />
-            <span id="sheet-system-badge" class="pill"></span>
+            <span id="sheet-system-badge" class="pill hide-mobile"></span>
+            <span id="sheet-save-status" class="save-status">Salvo</span>
           </div>
 
           <div class="toolbar-group">
-            <span id="sheet-save-status" class="save-status">Salvo</span>
-
-            <div class="zoom-controls">
-              <button id="sheet-btn-undo" class="btn btn-icon" title="Desfazer (Ctrl+Z)" disabled>↶</button>
-              <button id="sheet-btn-redo" class="btn btn-icon" title="Refazer (Ctrl+Y)" disabled>↷</button>
-            </div>
-
-            <div class="zoom-controls">
-              <button id="sheet-zoom-out" class="btn btn-icon" title="Diminuir zoom">−</button>
-              <span id="sheet-zoom-label" class="zoom-label">100%</span>
-              <button id="sheet-zoom-in" class="btn btn-icon" title="Aumentar zoom">+</button>
-              <button id="sheet-zoom-fit" class="btn btn-ghost btn-sm" title="Ajustar à largura">Ajustar</button>
-            </div>
-
-            <button id="sheet-btn-drawer" class="btn btn-accent btn-sm" title="Abrir Rolador de Dados, PV, Condições e Versões">
-              🎲 Mesa
+            <button id="sheet-btn-drawer" class="btn btn-accent btn-sm" title="Abrir Rolador de Dados, PV, Condições e Anotações">
+              🎲 Dados &amp; Notas
             </button>
-            <button id="sheet-btn-highlight" class="btn btn-ghost btn-sm" title="Destacar bordas dos campos">
-              Campos
+            <button id="sheet-btn-print" class="btn btn-primary btn-sm" title="Imprimir ficha no papel">
+              🖨️ Imprimir
             </button>
-            <button id="sheet-btn-edit-template" class="btn btn-secondary btn-sm" title="Consertar posições de campos deste modelo">
-              Consertar
-            </button>
-            <button id="sheet-btn-share" class="btn btn-secondary btn-sm" title="Compartilhar link ou QR Code da ficha">
-              🔗 Link/QR
-            </button>
-            <button id="sheet-btn-export" class="btn btn-secondary btn-sm" title="Exportar JSON apenas deste personagem">
-              JSON
-            </button>
-            <button id="sheet-btn-export-pdf" class="btn btn-secondary btn-sm" title="Baixar PDF preenchido de verdade">
-              📄 PDF
-            </button>
-            <button id="sheet-btn-print" class="btn btn-primary btn-sm" title="Imprimir">
-              Imprimir
+            <button id="sheet-btn-more" class="btn btn-secondary btn-sm" title="Zoom, Emprestar (QR), Baixar PDF e Preparação">
+              ⋯ Mais
             </button>
           </div>
         </header>
@@ -139,11 +110,11 @@
             <div id="sheet-pages" class="pages-stack"></div>
           </main>
 
-          <!-- COLLAPSIBLE SESSION DRAWER -->
+          <!-- COLLAPSIBLE SESSION DRAWER (DADOS, SESSÃO, VERSÕES) -->
           <aside id="sheet-drawer" class="session-drawer no-print hidden">
             <div class="drawer-tabs">
               <button type="button" class="drawer-tab active" data-dtab="dice">🎲 Dados</button>
-              <button type="button" class="drawer-tab" data-dtab="tracker">❤️ Sessão</button>
+              <button type="button" class="drawer-tab" data-dtab="tracker">❤️ Mesa</button>
               <button type="button" class="drawer-tab" data-dtab="snapshots">🕒 Versões</button>
             </div>
 
@@ -174,7 +145,7 @@
               </div>
 
               <div class="drawer-section">
-                <h4>Macros do Personagem</h4>
+                <h4>Atalhos do Personagem</h4>
                 <div id="dice-macros-list" class="macros-list"></div>
                 <div class="macro-add-row">
                   <input id="macro-name-input" class="input input-sm" type="text" placeholder="Nome (ex: Espada)" />
@@ -203,7 +174,7 @@
               </div>
 
               <div class="drawer-section">
-                <h4>Recursos & Slots</h4>
+                <h4>Recursos &amp; Slots</h4>
                 <div id="tracker-counters" class="counters-list"></div>
                 <div class="inline-add-row">
                   <input id="counter-name-input" class="input input-sm" type="text" placeholder="Ex: Magias Nv.1" />
@@ -229,9 +200,14 @@
             </div>
           </aside>
         </div>
+
+        <!-- Botão flutuante discreto no celular para abrir dados rápido -->
+        <button id="sheet-fab-dice" type="button" class="fab-dice no-print" title="Abrir Dados e Notas" aria-label="Abrir Dados e Notas">
+          🎲
+        </button>
       </div>
 
-      <!-- TEMPLATE EDITOR VIEW (FIX MODE) -->
+      <!-- TEMPLATE EDITOR VIEW (MODO PREPARAÇÃO — CONSERTAR MODELO) -->
       <div id="view-editor" class="view hidden">
         <header class="topbar topbar-compact no-print">
           <div class="toolbar-group">
@@ -368,6 +344,140 @@
       </div>
     </div>
 
+    <!-- MODAL: MENU "MAIS" (TELA INICIAL) -->
+    <div id="modal-home-more" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Mais Opções</h2>
+          <button class="btn btn-icon modal-close" data-close="modal-home-more">✕</button>
+        </div>
+        <div class="modal-body menu-modal-body">
+          <div class="menu-group">
+            <span class="menu-group-label">Preparação</span>
+            <button id="menu-open-prep" type="button" class="menu-row-btn">
+              <span>🛠️ Modo Preparação (Modelos &amp; PDFs)</span>
+              <span id="count-templates" class="badge">0</span>
+            </button>
+            <button id="menu-open-gallery" type="button" class="menu-row-btn">
+              <span>✨ Modelos Prontos (Fantasia, Terror, Sci-Fi)</span>
+            </button>
+          </div>
+
+          <div class="menu-group">
+            <span class="menu-group-label">Suas Cópias</span>
+            <button id="btn-import-backup" type="button" class="menu-row-btn">
+              <span>📂 Restaurar da gaveta (.json ou .html)</span>
+            </button>
+            <input id="input-import-backup" type="file" accept=".json,.html,application/json,text/html" hidden />
+          </div>
+
+          <div class="menu-group">
+            <span class="menu-group-label">Aparência &amp; Offline</span>
+            <div class="menu-row-static">
+              <span>Tema visual</span>
+              <select id="select-theme" class="input select-sm" aria-label="Tema visual">
+                <option value="dark">🌙 Escuro</option>
+                <option value="light">☀️ Papel Claro</option>
+                <option value="medieval">📜 Pergaminho</option>
+                <option value="horror">🩸 Terror</option>
+                <option value="cyberpunk">⚡ Cyberpunk</option>
+              </select>
+            </div>
+            <button id="btn-install-pwa" type="button" class="menu-row-btn hidden">
+              <span>📲 Instalar no dispositivo (100% offline)</span>
+            </button>
+            <div id="storage-status-box" class="storage-status-box">
+              Verificando armazenamento persistente...
+            </div>
+          </div>
+
+          <p class="hint" style="margin:0">
+            <em>"Uma ficha que abre sem internet, guarda o que você escreve e nunca te pede nada em troca."</em>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: GUARDAR NA GAVETA -->
+    <div id="modal-gaveta" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>📦 Guardar na gaveta</h2>
+          <button class="btn btn-icon modal-close" data-close="modal-gaveta">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="hint">
+            Baixe um único arquivo com todas as suas fichas para mandar para o seu e-mail, WhatsApp ou pendrive. Formato aberto e legível daqui a 20 anos.
+          </p>
+          <div class="gaveta-options">
+            <button id="btn-gaveta-html" type="button" class="gaveta-card-btn">
+              <strong>📄 Fotocópia Autocontida (.html)</strong>
+              <span>Abre e imprime em qualquer navegador sem o app — e também pode ser reimportado aqui depois.</span>
+            </button>
+            <button id="btn-gaveta-json" type="button" class="gaveta-card-btn">
+              <strong>🗂️ Arquivo Aberto (.json)</strong>
+              <span>Texto puro documentado (FORMATO.md) para abrir em qualquer editor ou restaurar suas fichas.</span>
+            </button>
+          </div>
+          <p id="gaveta-last-backup" class="muted small" style="margin:0"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: MENU "MAIS" (NA FICHA) -->
+    <div id="modal-sheet-more" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Opções da Ficha</h2>
+          <button class="btn btn-icon modal-close" data-close="modal-sheet-more">✕</button>
+        </div>
+        <div class="modal-body menu-modal-body">
+          <div class="menu-group">
+            <span class="menu-group-label">Visualização &amp; Edição</span>
+            <div class="menu-row-static">
+              <span>Zoom</span>
+              <div class="zoom-controls">
+                <button id="sheet-zoom-out" type="button" class="btn btn-icon" title="Diminuir zoom">−</button>
+                <span id="sheet-zoom-label" class="zoom-label">100%</span>
+                <button id="sheet-zoom-in" type="button" class="btn btn-icon" title="Aumentar zoom">+</button>
+                <button id="sheet-zoom-fit" type="button" class="btn btn-ghost btn-sm">Ajustar</button>
+              </div>
+            </div>
+            <div class="menu-row-static">
+              <span>Desfazer / Refazer</span>
+              <div class="zoom-controls">
+                <button id="sheet-btn-undo" type="button" class="btn btn-secondary btn-sm" disabled>↶ Desfazer</button>
+                <button id="sheet-btn-redo" type="button" class="btn btn-secondary btn-sm" disabled>↷ Refazer</button>
+              </div>
+            </div>
+            <button id="sheet-btn-highlight" type="button" class="menu-row-btn">
+              <span>🔲 Destacar bordas dos campos</span>
+            </button>
+          </div>
+
+          <div class="menu-group">
+            <span class="menu-group-label">Compartilhar &amp; Exportar</span>
+            <button id="sheet-btn-share" type="button" class="menu-row-btn">
+              <span>🔗 Emprestar ficha (Link / QR Code)</span>
+            </button>
+            <button id="sheet-btn-export-pdf" type="button" class="menu-row-btn">
+              <span>📄 Baixar PDF preenchido</span>
+            </button>
+            <button id="sheet-btn-export" type="button" class="menu-row-btn">
+              <span>🗂️ Baixar JSON só desta ficha</span>
+            </button>
+          </div>
+
+          <div class="menu-group">
+            <span class="menu-group-label">Preparação</span>
+            <button id="sheet-btn-edit-template" type="button" class="menu-row-btn">
+              <span>🛠️ Consertar posições dos campos deste modelo</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL: IMPORT PDF -->
     <div id="modal-import-pdf" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal">
@@ -406,7 +516,7 @@
     <div id="modal-new-char" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h2>Novo Personagem</h2>
+          <h2>Nova Ficha</h2>
           <button class="btn btn-icon modal-close" data-close="modal-new-char">✕</button>
         </div>
         <form id="form-new-char" class="modal-body">
@@ -422,18 +532,18 @@
 
           <div class="insp-row">
             <label class="field-label">
-              Campanha / Pasta (opcional)
+              Campanha (opcional)
               <input id="new-char-campaign" class="input" type="text" placeholder="Ex: Curse of Strahd" />
             </label>
             <label class="field-label">
-              Tags (separadas por vírgula)
+              Tags (opcional)
               <input id="new-char-tags" class="input" type="text" placeholder="Ex: Ladino, Nv 3" />
             </label>
           </div>
 
           <div class="modal-footer">
             <button type="button" class="btn btn-ghost modal-close" data-close="modal-new-char">Cancelar</button>
-            <button type="submit" class="btn btn-primary">Criar Ficha</button>
+            <button type="submit" class="btn btn-primary">Abrir Ficha</button>
           </div>
         </form>
       </div>
@@ -443,25 +553,25 @@
     <div id="modal-gallery" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal modal-lg">
         <div class="modal-header">
-          <h2>✨ Galeria de Modelos Prontos</h2>
+          <h2>✨ Modelos Prontos (Offline)</h2>
           <button class="btn btn-icon modal-close" data-close="modal-gallery">✕</button>
         </div>
         <div class="modal-body">
-          <p class="hint">Importe modelos originais já configurados com fórmulas automáticas e campos roláveis em 1 clique:</p>
+          <p class="hint">Escolha um modelo pronto já com fórmulas automáticas e campos roláveis — funciona 100% sem internet:</p>
           <div id="gallery-list" class="gallery-list"></div>
         </div>
       </div>
     </div>
 
-    <!-- MODAL: SHARE LINK & QR CODE -->
+    <!-- MODAL: EMPRESTAR FICHA (LINK & QR CODE) -->
     <div id="modal-share" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal">
         <div class="modal-header">
-          <h2>🔗 Compartilhar Ficha</h2>
+          <h2>🔗 Emprestar Ficha</h2>
           <button class="btn btn-icon modal-close" data-close="modal-share">✕</button>
         </div>
         <div class="modal-body">
-          <p class="hint">Envie este link ou escaneie o QR Code no celular/PC de quem já possui o mesmo modelo importado.</p>
+          <p class="hint">Passe o papel para o outro lado da mesa: escaneie o QR Code ou envie o link para abrir uma cópia desta ficha.</p>
           <div class="qr-wrap">
             <canvas id="share-qr-canvas"></canvas>
           </div>
@@ -474,101 +584,9 @@
       </div>
     </div>
 
-    <!-- MODAL: CLOUD BACKUP -->
-    <div id="modal-cloud" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-      <div class="modal modal-lg">
-        <div class="modal-header">
-          <h2>☁️ Backup em Nuvem (Grátis / Sem Servidor)</h2>
-          <button class="btn btn-icon modal-close" data-close="modal-cloud">✕</button>
-        </div>
-        <div class="modal-body">
-          <div class="cloud-section">
-            <h3>1. Pasta Local Sincronizada (Google Drive / OneDrive)</h3>
-            <p class="hint">Salve ou carregue seu backup direto de um arquivo na pasta do Google Drive ou OneDrive no seu computador.</p>
-            <div class="toolbar-group">
-              <button id="btn-fs-save" type="button" class="btn btn-primary btn-sm">💾 Salvar em Arquivo Local</button>
-              <button id="btn-fs-load" type="button" class="btn btn-secondary btn-sm">📂 Carregar de Arquivo Local</button>
-            </div>
-          </div>
-
-          <hr class="divider" />
-
-          <div class="cloud-section">
-            <h3>2. GitHub Gist Privado (PC ↔ Celular)</h3>
-            <p class="hint">Crie um Personal Access Token no GitHub com permissão <code>gist</code>. Seus dados ficam salvos apenas na sua conta.</p>
-            <label class="field-label">
-              GitHub Token (salvo apenas neste navegador)
-              <input id="gist-token" class="input" type="password" placeholder="ghp_..." />
-            </label>
-            <label class="field-label">
-              ID do Gist (deixe em branco para criar um novo no primeiro envio)
-              <input id="gist-id" class="input" type="text" placeholder="Ex: a1b2c3d4e5f6..." />
-            </label>
-            <div class="toolbar-group">
-              <button id="btn-gist-push" type="button" class="btn btn-primary btn-sm">⬆️ Enviar Backup pro Gist</button>
-              <button id="btn-gist-pull" type="button" class="btn btn-secondary btn-sm">⬇️ Restaurar do Gist</button>
-            </div>
-            <div id="gist-status" class="status-banner hidden"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- MODAL: LIVE TABLE P2P -->
-    <div id="modal-live" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-      <div class="modal modal-lg">
-        <div class="modal-header">
-          <h2>📡 Mesa ao Vivo P2P (Modo Mestre & Jogadores)</h2>
-          <button class="btn btn-icon modal-close" data-close="modal-live">✕</button>
-        </div>
-        <div class="modal-body">
-          <div id="live-setup-panel">
-            <p class="hint">Conexão direta ponto-a-ponto (WebRTC). O Mestre cria uma sala e vê PV, condições e rolagens de dados dos jogadores em tempo real.</p>
-            <div class="live-modes-grid">
-              <div class="live-mode-card">
-                <h3>👑 Sou o Mestre</h3>
-                <p class="muted small">Crie uma sala e passe o código para os jogadores.</p>
-                <div class="inline-add-row">
-                  <input id="live-custom-code" class="input input-sm" type="text" maxlength="8" placeholder="Código opcional" />
-                  <button id="btn-live-host" type="button" class="btn btn-primary btn-sm">Criar Sala</button>
-                </div>
-              </div>
-              <div class="live-mode-card">
-                <h3>⚔️ Sou Jogador</h3>
-                <p class="muted small">Entre na sala do Mestre para sincronizar PV e rolagens.</p>
-                <div class="inline-add-row">
-                  <input id="live-join-code" class="input input-sm" type="text" maxlength="8" placeholder="Código da sala" />
-                  <button id="btn-live-join" type="button" class="btn btn-accent btn-sm">Entrar</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div id="live-connected-panel" class="hidden">
-            <div class="live-connected-bar">
-              <div>
-                <strong id="live-role-label">Conectado</strong> — Sala: <code id="live-room-code-display" class="room-code-pill"></code>
-              </div>
-              <button id="btn-live-disconnect" type="button" class="btn btn-danger btn-sm">Desconectar</button>
-            </div>
-
-            <div id="live-host-players-wrap" class="drawer-section">
-              <h4>Jogadores Conectados</h4>
-              <div id="live-players-list" class="live-players-grid"></div>
-            </div>
-
-            <div class="drawer-section">
-              <h4>Feed de Rolagens da Mesa</h4>
-              <div id="live-rolls-list" class="roll-history-list"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- TOAST CONTAINER -->
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="./js/app.js?v=3"></script>
+    <script type="module" src="./js/app.js?v=4"></script>
   </body>
 </html>

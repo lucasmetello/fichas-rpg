@@ -1,15 +1,22 @@
 /**
- * Exportação real de PDF preenchido (client-side com pdf-lib via CDN)
- * e exportação de páginas como imagem PNG.
+ * Exportação real de PDF preenchido (100% offline com pdf-lib em ./vendor/pdf-lib.min.js).
  */
 
-const PDFLIB_CDN = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
+const PDFLIB_LOCAL = new URL('../vendor/pdf-lib.min.js', import.meta.url).href;
 
 let pdfLibPromise = null;
 
 export async function getPdfLib() {
+  if (window.PDFLib) return window.PDFLib;
   if (!pdfLibPromise) {
-    pdfLibPromise = import(PDFLIB_CDN);
+    pdfLibPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = PDFLIB_LOCAL;
+      script.async = true;
+      script.onload = () => (window.PDFLib ? resolve(window.PDFLib) : reject(new Error('pdf-lib não carregou.')));
+      script.onerror = () => reject(new Error('Falha ao carregar vendor/pdf-lib.min.js.'));
+      document.head.appendChild(script);
+    });
   }
   return pdfLibPromise;
 }

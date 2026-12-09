@@ -1,11 +1,11 @@
-const PDFJS_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build';
+const PDFJS_LOCAL_BASE = new URL('../vendor/', import.meta.url).href;
 
 let pdfjsLibPromise = null;
 
 async function getPdfJs() {
   if (!pdfjsLibPromise) {
-    pdfjsLibPromise = import(`${PDFJS_CDN}/pdf.min.mjs`).then((lib) => {
-      lib.GlobalWorkerOptions.workerSrc = `${PDFJS_CDN}/pdf.worker.min.mjs`;
+    pdfjsLibPromise = import(`${PDFJS_LOCAL_BASE}pdf.min.mjs`).then((lib) => {
+      lib.GlobalWorkerOptions.workerSrc = `${PDFJS_LOCAL_BASE}pdf.worker.min.mjs`;
       return lib;
     });
   }
@@ -20,10 +20,8 @@ export async function loadPdfDocument(arrayBuffer) {
   const dataCopy = new Uint8Array(arrayBuffer.slice(0));
   const loadingTask = pdfjsLib.getDocument({
     data: dataCopy,
-    cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/cmaps/',
-    cMapPacked: true,
-    standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/standard_fonts/',
     useSystemFonts: true,
+    isEvalSupported: false,
   });
   return loadingTask.promise;
 }

@@ -8,42 +8,42 @@ import {
   deleteTemplate,
   deleteCharacter,
   exportFullBackup,
-  exportCharacterBackup,
+  exportSelfContainedHtmlBackup,
+  extractBackupPayloadFromText,
   importBackupJson,
   downloadJson,
+  downloadHtml,
   generateId,
+  requestPersistentStorage,
+  recordBackupDone,
+  dismissBackupReminder,
+  getLastBackupTimestamp,
+  shouldShowBackupReminder,
 } from './db.js';
 import { extractPdfTemplate } from './pdf.js';
 import { createSheetView } from './sheetView.js';
 import { createTemplateEditor } from './templateEditor.js';
 import { STARTER_CATALOG } from './starterTemplates.js';
 import { createShareUrl, parseShareHash, renderQrToCanvas } from './share.js';
-import {
-  getGistConfig,
-  saveGistConfig,
-  saveBackupToSyncedFile,
-  loadBackupFromSyncedFile,
-  pushBackupToGist,
-  pullBackupFromGist,
-} from './cloudBackup.js';
-import { createLiveTable } from './liveTable.js';
 
 const THEME_STORAGE_KEY = 'fichas_rpg_theme';
 
 const viewHome = document.getElementById('view-home');
+const viewPrep = document.getElementById('view-prep');
 const panelCharacters = document.getElementById('panel-characters');
 const panelTemplates = document.getElementById('panel-templates');
-const countCharactersEl = document.getElementById('count-characters');
 const countTemplatesEl = document.getElementById('count-templates');
+const homeFiltersBar = document.getElementById('home-filters-bar');
 const searchInput = document.getElementById('search-input');
 const filterSystemSelect = document.getElementById('filter-system');
 const filterCampaignSelect = document.getElementById('filter-campaign');
 const toastContainer = document.getElementById('toast-container');
 const themeSelect = document.getElementById('select-theme');
+const reminderBanner = document.getElementById('backup-reminder-banner');
+const storageStatusBox = document.getElementById('storage-status-box');
 
 let templates = [];
 let characters = [];
-let activeTab = 'characters';
 let selectedPdfFile = null;
 
 function showToast(message, type = 'info') {
@@ -51,7 +51,7 @@ function showToast(message, type = 'info') {
   el.className = `toast ${type === 'error' ? 'toast-error' : type === 'success' ? 'toast-success' : ''}`;
   el.textContent = message;
   toastContainer.appendChild(el);
-  setTimeout(() => el.remove(), 3800);
+  setTimeout(() => el.remove(), 3600);
 }
 
 // --- Theme Management ---
@@ -68,7 +68,20 @@ if (themeSelect) {
   themeSelect.addEventListener('change', () => applyTheme(themeSelect.value));
 }
 
-// --- PWA Install & Service Worker ---
+// --- Persistent Storage & Service Worker (100% Offline) ---
+
+async function initPersistentStorage() {
+  const info = await requestPersistentStorage();
+  if (!storageStatusBox) return;
+  const usageStr = info.usageMB ? ` (${info.usageMB} MB usados)` : '';
+  if (info.persisted) {
+    storageStatusBox.textContent = `🔒 Armazenamento persistente ativo${usageStr}. O navegador não apagará suas fichas sozinho.`;
+  } else if (info.supported) {
+    storageStatusBox.textContent = `💾 Dados salvos localmente${usageStr}. Guarde uma cópia na gaveta periodicamente.`;
+  } else {
+    storageStatusBox.textContent = '💾 Dados salvos localmente no navegador. Guarde uma cópia na gaveta periodicamente.';
+  }
+}
 
 let deferredInstallPrompt = null;
 const btnInstallPwa = document.getElementById('btn-install-pwa');
@@ -85,7 +98,7 @@ if (btnInstallPwa) {
     deferredInstallPrompt.prompt();
     const { outcome } = await deferredInstallPrompt.userChoice;
     if (outcome === 'accepted') {
-      showToast('App instalado com sucesso!', 'success');
+      showToast('App instalado para uso offline!', 'success');
       btnInstallPwa.classList.add('hidden');
     }
     deferredInstallPrompt = null;
@@ -99,74 +112,6 @@ if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
     });
   });
 }
-
-// --- Live Table P2P ---
-
-const liveStatusDot = document.getElementById('live-status-dot');
-const liveSetupPanel = document.getElementById('live-setup-panel');
-const liveConnectedPanel = document.getElementById('live-connected-panel');
-const liveRoleLabel = document.getElementById('live-role-label');
-const liveRoomCodeDisplay = document.getElementById('live-room-code-display');
-const liveHostPlayersWrap = document.getElementById('live-host-players-wrap');
-const livePlayersList = document.getElementById('live-players-list');
-const liveRollsList = document.getElementById('live-rolls-list');
-
-const liveTable = createLiveTable({
-  onUpdate: (state) => {
-    if (liveStatusDot) liveStatusDot.classList.toggle('online', state.connected);
-    liveSetupPanel.classList.toggle('hidden', state.mode !== 'idle');
-    liveConnectedPanel.classList.toggle('hidden', state.mode === 'idle');
-
-    if (state.mode !== 'idle') {
-      liveRoleLabel.textContent = state.mode === 'host' ? '👑 Mestre (Host)' : '⚔️ Jogador Conectado';
-      liveRoomCodeDisplay.textContent = state.roomCode;
-      liveHostPlayersWrap.classList.toggle('hidden', state.mode !== 'host');
-
-      if (state.mode === 'host') {
-        livePlayersList.innerHTML = '';
-        if (state.players.length === 0) {
-          livePlayersList.innerHTML = '<div class="muted small">Aguardando jogadores entrarem com o código da sala...</div>';
-        } else {
-          for (const p of state.players) {
-            const hpPct = p.hp?.max > 0 ? Math.max(0, Math.min(100, (p.hp.current / p.hp.max) * 100)) : 0;
-            const conds = (p.conditions || []).map((c) => `<span class="tag-pill">${escapeHtml(c)}</span>`).join('');
-            const card = document.createElement('div');
-            card.className = 'live-player-card';
-            card.innerHTML = `
-              <div class="card-top">
-                <strong>${escapeHtml(p.name)}</strong>
-                <span class="pill">${escapeHtml(p.system || 'RPG')}</span>
-              </div>
-              <div class="small muted">PV: ${p.hp?.current ?? 0}/${p.hp?.max ?? 0} • PM: ${p.mp?.current ?? 0}/${p.mp?.max ?? 0} • SAN: ${p.san?.current ?? 0}/${p.san?.max ?? 0}</div>
-              <div class="stat-bar-track"><div class="stat-bar-fill bar-hp" style="width:${hpPct}%"></div></div>
-              ${conds ? `<div class="tag-row">${conds}</div>` : ''}
-            `;
-            livePlayersList.appendChild(card);
-          }
-        }
-      }
-
-      liveRollsList.innerHTML = '';
-      if (state.rollFeed.length === 0) {
-        liveRollsList.innerHTML = '<div class="muted small">As rolagens da mesa aparecerão aqui em tempo real.</div>';
-      } else {
-        for (const r of state.rollFeed.slice(0, 15)) {
-          const item = document.createElement('div');
-          item.className = `roll-history-item${r.isCrit ? ' is-crit' : r.isFumble ? ' is-fumble' : ''}`;
-          item.innerHTML = `
-            <div>
-              <strong>${escapeHtml(r.playerName)}:</strong> ${escapeHtml(r.label)}
-              <div class="muted small">${escapeHtml(r.breakdown)}</div>
-            </div>
-            <span class="roll-history-total">${r.total}</span>
-          `;
-          liveRollsList.appendChild(item);
-        }
-      }
-    }
-  },
-  onToast: showToast,
-});
 
 // --- Sheet View & Template Editor ---
 
@@ -187,12 +132,6 @@ const sheetView = createSheetView({
   onShare: async (char, tpl) => {
     await openShareModal(char, tpl);
   },
-  onLiveState: (playerState) => {
-    liveTable.sendPlayerState(playerState);
-  },
-  onLiveRoll: (rollRes, playerName) => {
-    liveTable.broadcastRoll(rollRes, playerName);
-  },
   onToast: showToast,
 });
 
@@ -204,16 +143,18 @@ const templateEditor = createTemplateEditor({
       const tpl = char ? await getTemplate(char.templateId) : null;
       if (char && tpl) {
         viewHome.classList.add('hidden');
+        viewPrep.classList.add('hidden');
         await sheetView.open(char, tpl);
         return;
       }
     }
-    viewHome.classList.remove('hidden');
+    viewPrep.classList.remove('hidden');
+    viewHome.classList.add('hidden');
   },
   onToast: showToast,
 });
 
-// --- Home Rendering ---
+// --- Home & Preparation Rendering ---
 
 function getCharacterPortrait(char, tpl) {
   if (!char?.values) return '';
@@ -233,13 +174,22 @@ function getCharacterPortrait(char, tpl) {
 
 async function refreshHome() {
   [templates, characters] = await Promise.all([getAllTemplates(), getAllCharacters()]);
-  countTemplatesEl.textContent = String(templates.length);
-  countCharactersEl.textContent = String(characters.length);
+  if (countTemplatesEl) countTemplatesEl.textContent = String(templates.length);
+  updateBackupReminder();
   populateFilters();
   renderLists();
 }
 
+function updateBackupReminder() {
+  if (!reminderBanner) return;
+  const show = shouldShowBackupReminder(characters.length);
+  reminderBanner.classList.toggle('hidden', !show);
+}
+
 function populateFilters() {
+  const hasChars = characters.length > 0;
+  homeFiltersBar.classList.toggle('hidden', !hasChars);
+
   const curSys = filterSystemSelect.value;
   const systems = [...new Set(templates.map((t) => t.system).filter(Boolean))].sort((a, b) =>
     a.localeCompare(b, 'pt-BR')
@@ -252,6 +202,7 @@ function populateFilters() {
     filterSystemSelect.appendChild(opt);
   }
   if (systems.includes(curSys)) filterSystemSelect.value = curSys;
+  filterSystemSelect.classList.toggle('hidden', systems.length <= 1);
 
   const curCamp = filterCampaignSelect.value;
   const campaigns = [...new Set(characters.map((c) => c.campaign).filter(Boolean))].sort((a, b) =>
@@ -265,6 +216,7 @@ function populateFilters() {
     filterCampaignSelect.appendChild(opt);
   }
   if (campaigns.includes(curCamp)) filterCampaignSelect.value = curCamp;
+  filterCampaignSelect.classList.toggle('hidden', campaigns.length === 0);
 }
 
 function renderLists() {
@@ -273,7 +225,7 @@ function renderLists() {
   const campFilter = filterCampaignSelect.value;
   const templateMap = new Map(templates.map((t) => [t.id, t]));
 
-  // Characters
+  // Characters (Pilha de fichas)
   const filteredChars = characters.filter((c) => {
     const tpl = templateMap.get(c.templateId);
     const sys = tpl?.system || '';
@@ -295,17 +247,18 @@ function renderLists() {
     const hasTemplates = templates.length > 0;
     panelCharacters.innerHTML = `
       <div class="empty-state">
-        <h3>${hasTemplates ? 'Nenhum personagem encontrado' : 'Comece importando uma ficha PDF ou modelo pronto'}</h3>
+        <h3>${hasTemplates ? 'Nenhuma ficha encontrada' : 'Sua mesa está pronta'}</h3>
         <p>${
           hasTemplates
-            ? 'Crie um novo personagem usando um dos seus modelos importados.'
-            : 'Importe qualquer ficha em PDF editável/estática ou experimente um dos modelos prontos gratuitos.'
+            ? 'Crie uma nova ficha para começar a jogar.'
+            : 'Escolha um modelo pronto offline ou importe qualquer ficha em PDF para começar.'
         }</p>
         <div class="toolbar-group" style="justify-content:center">
-          <button class="btn ${hasTemplates ? 'btn-accent' : 'btn-primary'}" id="empty-cta-btn">
-            ${hasTemplates ? '+ Novo Personagem' : '+ Importar PDF'}
-          </button>
-          ${!hasTemplates ? '<button class="btn btn-secondary" id="empty-gallery-btn">✨ Ver Modelos Prontos</button>' : ''}
+          ${
+            hasTemplates
+              ? '<button class="btn btn-primary" id="empty-cta-btn">+ Nova Ficha</button>'
+              : '<button class="btn btn-primary" id="empty-gallery-btn">✨ Escolher Modelo Pronto</button><button class="btn btn-secondary" id="empty-cta-btn">+ Importar PDF</button>'
+          }
         </div>
       </div>
     `;
@@ -320,14 +273,17 @@ function renderLists() {
       const tpl = templateMap.get(char.templateId);
       const portrait = getCharacterPortrait(char, tpl);
       const tagsHtml = [
-        char.campaign ? `<span class="tag-pill tag-campaign">📁 ${escapeHtml(char.campaign)}</span>` : '',
+        char.campaign ? `<span class="tag-pill tag-campaign">${escapeHtml(char.campaign)}</span>` : '',
         ...(char.tags || []).map((t) => `<span class="tag-pill">#${escapeHtml(t)}</span>`),
       ]
         .filter(Boolean)
         .join('');
 
       const card = document.createElement('article');
-      card.className = 'card';
+      card.className = 'card card-clickable';
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `Abrir ficha ${char.name || 'Sem nome'}`);
       card.innerHTML = `
         <div class="card-header-with-avatar">
           ${
@@ -338,7 +294,7 @@ function renderLists() {
           <div class="card-header-info">
             <div class="card-top">
               <h3 class="card-title">${escapeHtml(char.name || 'Sem nome')}</h3>
-              <span class="pill">${escapeHtml(tpl?.system || 'Modelo removido')}</span>
+              <span class="pill">${escapeHtml(tpl?.system || 'Sem modelo')}</span>
             </div>
             <div class="card-meta">
               <span>${escapeHtml(tpl?.name || '—')}</span>
@@ -349,12 +305,22 @@ function renderLists() {
         </div>
         ${tagsHtml ? `<div class="tag-row">${tagsHtml}</div>` : ''}
         <div class="card-actions">
-          <button class="btn btn-primary btn-sm" data-act="open">Abrir Ficha</button>
-          <button class="btn btn-secondary btn-sm" data-act="duplicate">Duplicar</button>
-          <button class="btn btn-secondary btn-sm" data-act="export">JSON</button>
-          <button class="btn btn-danger btn-sm" data-act="delete">Excluir</button>
+          <button class="btn btn-primary btn-sm" data-act="open">Abrir</button>
+          <button class="btn btn-ghost btn-sm" data-act="duplicate" title="Duplicar personagem">Duplicar</button>
+          <button class="btn btn-ghost btn-sm card-del-btn" data-act="delete" title="Excluir personagem">Excluir</button>
         </div>
       `;
+
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        openCharacter(char.id);
+      });
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openCharacter(char.id);
+        }
+      });
 
       card.querySelector('[data-act="open"]').addEventListener('click', () => openCharacter(char.id));
       card.querySelector('[data-act="duplicate"]').addEventListener('click', async () => {
@@ -366,19 +332,13 @@ function renderLists() {
           updatedAt: Date.now(),
         };
         await saveCharacter(copy);
-        showToast('Personagem duplicado!', 'success');
+        showToast('Ficha duplicada!', 'success');
         await refreshHome();
-      });
-      card.querySelector('[data-act="export"]').addEventListener('click', async () => {
-        const payload = await exportCharacterBackup(char.id);
-        const safe = (char.name || 'personagem').replace(/[^a-z0-9-_]+/gi, '_').toLowerCase();
-        downloadJson(payload, `ficha_${safe}.json`);
-        showToast('Personagem exportado!', 'success');
       });
       card.querySelector('[data-act="delete"]').addEventListener('click', async () => {
         if (!confirm(`Excluir a ficha "${char.name}"? Essa ação não pode ser desfeita.`)) return;
         await deleteCharacter(char.id);
-        showToast('Personagem excluído.');
+        showToast('Ficha excluída.');
         await refreshHome();
       });
 
@@ -386,19 +346,13 @@ function renderLists() {
     }
   }
 
-  // Templates
-  const filteredTpls = templates.filter((t) => {
-    if (sysFilter && t.system !== sysFilter) return false;
-    if (!q) return true;
-    return (t.name || '').toLowerCase().includes(q) || (t.system || '').toLowerCase().includes(q);
-  });
-
+  // Templates (Modo Preparação)
   panelTemplates.innerHTML = '';
-  if (filteredTpls.length === 0) {
+  if (templates.length === 0) {
     panelTemplates.innerHTML = `
       <div class="empty-state">
-        <h3>Nenhum modelo importado</h3>
-        <p>Importe uma ficha em PDF ou escolha um modelo pronto na galeria.</p>
+        <h3>Nenhum modelo na preparação</h3>
+        <p>Importe uma ficha em PDF ou adicione um modelo pronto offline.</p>
         <div class="toolbar-group" style="justify-content:center">
           <button class="btn btn-primary" id="empty-tpl-btn">+ Importar PDF</button>
           <button class="btn btn-secondary" id="empty-tpl-gallery-btn">✨ Modelos Prontos</button>
@@ -408,7 +362,7 @@ function renderLists() {
     document.getElementById('empty-tpl-btn').addEventListener('click', () => openModal('modal-import-pdf'));
     document.getElementById('empty-tpl-gallery-btn').addEventListener('click', openGalleryModal);
   } else {
-    for (const tpl of filteredTpls) {
+    for (const tpl of templates) {
       const charCount = characters.filter((c) => c.templateId === tpl.id).length;
       const card = document.createElement('article');
       card.className = 'card';
@@ -425,7 +379,7 @@ function renderLists() {
           <span>${charCount} ${charCount === 1 ? 'ficha' : 'fichas'}</span>
         </div>
         <div class="card-actions">
-          <button class="btn btn-accent btn-sm" data-act="new-char">+ Personagem</button>
+          <button class="btn btn-primary btn-sm" data-act="new-char">+ Nova Ficha</button>
           <button class="btn btn-secondary btn-sm" data-act="edit">Consertar Campos</button>
           <button class="btn btn-danger btn-sm" data-act="delete">Excluir</button>
         </div>
@@ -435,13 +389,14 @@ function renderLists() {
       card.querySelector('[data-act="edit"]').addEventListener('click', async () => {
         const fresh = await getTemplate(tpl.id);
         if (!fresh) return;
+        viewPrep.classList.add('hidden');
         viewHome.classList.add('hidden');
         await templateEditor.open(fresh);
       });
       card.querySelector('[data-act="delete"]').addEventListener('click', async () => {
         const msg =
           charCount > 0
-            ? `Excluir o modelo "${tpl.name}"? Atenção: existem ${charCount} ficha(s) vinculadas a ele que não poderão ser abertas sem esse modelo.`
+            ? `Excluir o modelo "${tpl.name}"? Existem ${charCount} ficha(s) vinculadas a ele.`
             : `Excluir o modelo "${tpl.name}"?`;
         if (!confirm(msg)) return;
         await deleteTemplate(tpl.id);
@@ -456,33 +411,21 @@ function renderLists() {
 
 async function openCharacter(charId) {
   const char = await getCharacter(charId);
-  if (!char) return showToast('Personagem não encontrado.', 'error');
+  if (!char) return showToast('Ficha não encontrada.', 'error');
   const tpl = await getTemplate(char.templateId);
-  if (!tpl) return showToast('O modelo deste personagem foi removido.', 'error');
+  if (!tpl) return showToast('O modelo desta ficha foi removido.', 'error');
   viewHome.classList.add('hidden');
+  viewPrep.classList.add('hidden');
   await sheetView.open(char, tpl);
 }
 
-// --- Tabs & Filters ---
-
-document.querySelectorAll('.tab').forEach((tab) => {
-  tab.addEventListener('click', () => {
-    activeTab = tab.dataset.tab;
-    document.querySelectorAll('.tab').forEach((t) => {
-      const isAct = t.dataset.tab === activeTab;
-      t.classList.toggle('active', isAct);
-      t.setAttribute('aria-selected', String(isAct));
-    });
-    panelCharacters.classList.toggle('hidden', activeTab !== 'characters');
-    panelTemplates.classList.toggle('hidden', activeTab !== 'templates');
-  });
-});
+// --- Filters ---
 
 searchInput.addEventListener('input', renderLists);
 filterSystemSelect.addEventListener('change', renderLists);
 filterCampaignSelect.addEventListener('change', renderLists);
 
-// --- Modals ---
+// --- Modals & Menus ---
 
 function openModal(id) {
   document.getElementById(id).classList.remove('hidden');
@@ -502,6 +445,103 @@ document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
   });
 });
 
+// Home "Mais" menu
+document.getElementById('btn-home-more').addEventListener('click', () => openModal('modal-home-more'));
+
+document.getElementById('menu-open-prep').addEventListener('click', () => {
+  closeModal('modal-home-more');
+  viewHome.classList.add('hidden');
+  viewPrep.classList.remove('hidden');
+});
+
+document.getElementById('menu-open-gallery').addEventListener('click', () => {
+  closeModal('modal-home-more');
+  openGalleryModal();
+});
+
+document.getElementById('prep-btn-back').addEventListener('click', async () => {
+  viewPrep.classList.add('hidden');
+  viewHome.classList.remove('hidden');
+  await refreshHome();
+});
+
+// --- Guardar na gaveta & Lembrete Gentil ---
+
+function openGavetaModal() {
+  const lastEl = document.getElementById('gaveta-last-backup');
+  const ts = getLastBackupTimestamp();
+  lastEl.textContent = ts
+    ? `Última cópia guardada em ${formatDate(ts)}.`
+    : 'Você ainda não guardou uma cópia neste dispositivo.';
+  openModal('modal-gaveta');
+}
+
+document.getElementById('btn-open-drawer-backup').addEventListener('click', openGavetaModal);
+document.getElementById('btn-reminder-backup').addEventListener('click', openGavetaModal);
+document.getElementById('btn-reminder-dismiss').addEventListener('click', () => {
+  dismissBackupReminder();
+  reminderBanner.classList.add('hidden');
+});
+
+document.getElementById('btn-gaveta-json').addEventListener('click', async () => {
+  try {
+    const backup = await exportFullBackup();
+    const dateStr = new Date().toISOString().slice(0, 10);
+    downloadJson(backup, `fichas-rpg-gaveta_${dateStr}.json`);
+    recordBackupDone();
+    updateBackupReminder();
+    closeModal('modal-gaveta');
+    showToast(
+      `Cópia JSON guardada (${backup.characters.length} ficha(s), ${backup.templates.length} modelo(s)).`,
+      'success'
+    );
+  } catch (err) {
+    console.error(err);
+    showToast('Erro ao gerar cópia JSON.', 'error');
+  }
+});
+
+document.getElementById('btn-gaveta-html').addEventListener('click', async () => {
+  try {
+    const html = await exportSelfContainedHtmlBackup();
+    const dateStr = new Date().toISOString().slice(0, 10);
+    downloadHtml(html, `fichas-rpg-fotocopia_${dateStr}.html`);
+    recordBackupDone();
+    updateBackupReminder();
+    closeModal('modal-gaveta');
+    showToast('Fotocópia HTML autocontida baixada!', 'success');
+  } catch (err) {
+    console.error(err);
+    showToast('Erro ao gerar fotocópia HTML.', 'error');
+  }
+});
+
+// Restaurar da gaveta (.json ou .html autocontido)
+const inputImportBackup = document.getElementById('input-import-backup');
+document.getElementById('btn-import-backup').addEventListener('click', () => {
+  closeModal('modal-home-more');
+  inputImportBackup.value = '';
+  inputImportBackup.click();
+});
+
+inputImportBackup.addEventListener('change', async () => {
+  const file = inputImportBackup.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const payload = extractBackupPayloadFromText(text);
+    const { templatesImported, charactersImported } = await importBackupJson(payload);
+    await refreshHome();
+    showToast(
+      `Restaurado da gaveta: ${charactersImported} ficha(s) e ${templatesImported} modelo(s).`,
+      'success'
+    );
+  } catch (err) {
+    console.error(err);
+    showToast(err.message || 'Não foi possível restaurar esse arquivo.', 'error');
+  }
+});
+
 // --- Starter Templates Gallery ---
 
 function openGalleryModal() {
@@ -516,24 +556,27 @@ function openGalleryModal() {
         <span class="pill">${escapeHtml(item.badge)}</span>
       </div>
       <p class="muted small">${escapeHtml(item.description)}</p>
-      <button type="button" class="btn btn-primary btn-sm">Importar Modelo</button>
+      <button type="button" class="btn btn-primary btn-sm">Usar este modelo</button>
     `;
     const btn = card.querySelector('button');
     btn.addEventListener('click', async () => {
       btn.disabled = true;
-      btn.textContent = 'Gerando PDF...';
+      btn.textContent = 'Preparando...';
       try {
         const tpl = await item.build();
         await saveTemplate(tpl);
         await refreshHome();
         closeModal('modal-gallery');
-        showToast(`Modelo "${tpl.name}" adicionado!`, 'success');
+        showToast(`Modelo "${tpl.name}" pronto para usar!`, 'success');
+        if (characters.length === 0) {
+          openNewCharModal(tpl.id);
+        }
       } catch (err) {
         console.error(err);
         showToast('Erro ao gerar modelo pronto.', 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Importar Modelo';
+        btn.textContent = 'Usar este modelo';
       }
     });
     listEl.appendChild(card);
@@ -543,7 +586,7 @@ function openGalleryModal() {
 
 document.getElementById('btn-open-gallery').addEventListener('click', openGalleryModal);
 
-// --- Share Modal (URL + QR) ---
+// --- Emprestar Ficha (URL + QR Code Offline) ---
 
 async function openShareModal(char, tpl) {
   const urlInput = document.getElementById('share-url-input');
@@ -555,8 +598,8 @@ async function openShareModal(char, tpl) {
     urlInput.value = url;
 
     const warnings = [];
-    if (strippedImages > 0) warnings.push('Imagens/retratos foram omitidos do link para mantê-lo leve.');
-    if (length > 2900) warnings.push('Link longo: se o QR Code não ler bem, copie e envie o link direto.');
+    if (strippedImages > 0) warnings.push('Imagens/retratos foram omitidos do link para caber no QR Code.');
+    if (length > 2600) warnings.push('Ficha longa: se o QR ficar denso, copie e envie o link direto.');
     if (warnings.length) {
       warnEl.textContent = warnings.join(' ');
       warnEl.classList.remove('hidden');
@@ -574,7 +617,7 @@ async function openShareModal(char, tpl) {
     }
   } catch (err) {
     console.error(err);
-    showToast('Erro ao gerar link de compartilhamento.', 'error');
+    showToast('Erro ao gerar link da ficha.', 'error');
   }
 }
 
@@ -608,20 +651,20 @@ async function checkIncomingShareHash() {
 
     if (!matchedTpl) {
       showToast(
-        `Ficha compartilhada "${shared.c.name}" recebida, mas você ainda não tem o modelo "${shared.tName || 'necessário'}". Importe o modelo primeiro.`,
+        `Ficha "${shared.c.name}" recebida, mas você precisa importar o modelo "${shared.tName || 'correspondente'}" primeiro.`,
         'error'
       );
       return;
     }
 
-    if (!confirm(`Importar a ficha compartilhada "${shared.c.name}" usando o modelo "${matchedTpl.name}"?`)) {
+    if (!confirm(`Abrir uma cópia da ficha "${shared.c.name}" usando o modelo "${matchedTpl.name}"?`)) {
       return;
     }
 
     const imported = await saveCharacter({
       id: generateId('char'),
       templateId: matchedTpl.id,
-      name: shared.c.name || 'Ficha Compartilhada',
+      name: shared.c.name || 'Ficha Emprestada',
       campaign: shared.c.campaign || '',
       tags: shared.c.tags || [],
       values: shared.c.values || {},
@@ -630,106 +673,13 @@ async function checkIncomingShareHash() {
     });
 
     await refreshHome();
-    showToast(`Ficha "${imported.name}" importada via link!`, 'success');
+    showToast(`Ficha "${imported.name}" adicionada!`, 'success');
     await openCharacter(imported.id);
   } catch (err) {
     console.error(err);
-    showToast('Não foi possível ler a ficha do link compartilhado.', 'error');
+    showToast('Não foi possível abrir o link da ficha.', 'error');
   }
 }
-
-// --- Cloud Backup Modal ---
-
-const gistTokenInput = document.getElementById('gist-token');
-const gistIdInput = document.getElementById('gist-id');
-const gistStatusEl = document.getElementById('gist-status');
-
-function setGistStatus(msg, isError = false) {
-  gistStatusEl.textContent = msg;
-  gistStatusEl.classList.remove('hidden');
-  gistStatusEl.style.color = isError ? '#fecaca' : '';
-}
-
-document.getElementById('btn-open-cloud-backup').addEventListener('click', () => {
-  const cfg = getGistConfig();
-  gistTokenInput.value = cfg.token || '';
-  gistIdInput.value = cfg.gistId || '';
-  gistStatusEl.classList.add('hidden');
-  openModal('modal-cloud');
-});
-
-document.getElementById('btn-fs-save').addEventListener('click', async () => {
-  try {
-    const res = await saveBackupToSyncedFile();
-    showToast(`Salvo em "${res.filename}" (${res.templates} modelos, ${res.characters} fichas).`, 'success');
-  } catch (err) {
-    if (err.name !== 'AbortError') showToast(err.message || 'Erro ao salvar arquivo.', 'error');
-  }
-});
-
-document.getElementById('btn-fs-load').addEventListener('click', async () => {
-  try {
-    const res = await loadBackupFromSyncedFile();
-    await refreshHome();
-    showToast(`Carregado: ${res.templatesImported} modelo(s) e ${res.charactersImported} ficha(s).`, 'success');
-  } catch (err) {
-    if (err.name !== 'AbortError') showToast(err.message || 'Erro ao carregar arquivo.', 'error');
-  }
-});
-
-document.getElementById('btn-gist-push').addEventListener('click', async () => {
-  try {
-    setGistStatus('Enviando backup para o GitHub Gist...');
-    const res = await pushBackupToGist(gistTokenInput.value, gistIdInput.value);
-    gistIdInput.value = res.gistId;
-    setGistStatus(`Backup enviado! ID do Gist: ${res.gistId} (${res.templates} modelos, ${res.characters} fichas).`);
-    showToast('Backup salvo no GitHub Gist!', 'success');
-  } catch (err) {
-    setGistStatus(err.message || 'Erro ao enviar para o Gist.', true);
-  }
-});
-
-document.getElementById('btn-gist-pull').addEventListener('click', async () => {
-  try {
-    setGistStatus('Baixando backup do GitHub Gist...');
-    saveGistConfig({ token: gistTokenInput.value, gistId: gistIdInput.value });
-    const res = await pullBackupFromGist(gistTokenInput.value, gistIdInput.value);
-    await refreshHome();
-    setGistStatus(`Restaurado: ${res.templatesImported} modelo(s) e ${res.charactersImported} ficha(s).`);
-    showToast('Backup restaurado do GitHub Gist!', 'success');
-  } catch (err) {
-    setGistStatus(err.message || 'Erro ao restaurar do Gist.', true);
-  }
-});
-
-// --- Live Table Modal Events ---
-
-document.getElementById('btn-open-live-table').addEventListener('click', () => openModal('modal-live'));
-
-document.getElementById('btn-live-host').addEventListener('click', async () => {
-  const custom = document.getElementById('live-custom-code').value;
-  try {
-    const code = await liveTable.hostRoom(custom);
-    showToast(`Sala criada! Código: ${code}`, 'success');
-  } catch (err) {
-    showToast(err.message || 'Não foi possível criar a sala.', 'error');
-  }
-});
-
-document.getElementById('btn-live-join').addEventListener('click', async () => {
-  const code = document.getElementById('live-join-code').value;
-  try {
-    await liveTable.joinRoom(code, sheetView.getActivePlayerState());
-    showToast(`Conectado à sala ${code.toUpperCase()}!`, 'success');
-  } catch (err) {
-    showToast(err.message || 'Não foi possível entrar na sala.', 'error');
-  }
-});
-
-document.getElementById('btn-live-disconnect').addEventListener('click', () => {
-  liveTable.disconnect();
-  showToast('Desconectado da mesa.');
-});
 
 // --- Import PDF Modal ---
 
@@ -806,15 +756,15 @@ document.getElementById('form-import-pdf').addEventListener('submit', async (e) 
 
     if (fields.length === 0) {
       showToast(
-        `PDF importado (${pageCount} pág.), mas sem campos editáveis. Use "Consertar Campos" para adicionar campos manualmente.`,
+        `PDF importado (${pageCount} pág.), sem campos editáveis. Use "Consertar Campos" no Modo Preparação.`,
         'info'
       );
     } else {
-      showToast(`Modelo importado com ${fields.length} campos em ${pageCount} página(s)!`, 'success');
+      showToast(`Modelo importado com ${fields.length} campos!`, 'success');
     }
   } catch (err) {
     console.error(err);
-    showToast('Erro ao ler o PDF. Verifique se o arquivo não está protegido por senha.', 'error');
+    showToast('Erro ao ler o PDF. Verifique se não está protegido por senha.', 'error');
   } finally {
     btnSubmitImport.disabled = false;
     importProgressEl.classList.add('hidden');
@@ -830,7 +780,6 @@ const newCharTagsInput = document.getElementById('new-char-tags');
 
 function openNewCharModal(preselectTplId = null) {
   if (templates.length === 0) {
-    showToast('Importe um PDF ou um modelo pronto antes de criar um personagem.', 'info');
     openGalleryModal();
     return;
   }
@@ -877,47 +826,6 @@ document.getElementById('form-new-char').addEventListener('submit', async (e) =>
   await openCharacter(char.id);
 });
 
-// --- Backup Export / Import ---
-
-document.getElementById('btn-export-backup').addEventListener('click', async () => {
-  try {
-    const backup = await exportFullBackup();
-    const dateStr = new Date().toISOString().slice(0, 10);
-    downloadJson(backup, `fichas-rpg-backup_${dateStr}.json`);
-    showToast(
-      `Backup exportado (${backup.templates.length} modelos, ${backup.characters.length} fichas).`,
-      'success'
-    );
-  } catch (err) {
-    console.error(err);
-    showToast('Erro ao gerar backup.', 'error');
-  }
-});
-
-const inputImportBackup = document.getElementById('input-import-backup');
-document.getElementById('btn-import-backup').addEventListener('click', () => {
-  inputImportBackup.value = '';
-  inputImportBackup.click();
-});
-
-inputImportBackup.addEventListener('change', async () => {
-  const file = inputImportBackup.files[0];
-  if (!file) return;
-  try {
-    const text = await file.text();
-    const payload = JSON.parse(text);
-    const { templatesImported, charactersImported } = await importBackupJson(payload);
-    await refreshHome();
-    showToast(
-      `Importado com sucesso: ${templatesImported} modelo(s) e ${charactersImported} ficha(s).`,
-      'success'
-    );
-  } catch (err) {
-    console.error(err);
-    showToast(err.message || 'Erro ao importar arquivo de backup.', 'error');
-  }
-});
-
 // --- Helpers ---
 
 function escapeHtml(str) {
@@ -939,4 +847,5 @@ function formatDate(ts) {
 }
 
 // --- Boot ---
+initPersistentStorage();
 refreshHome().then(checkIncomingShareHash);

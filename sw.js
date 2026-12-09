@@ -1,5 +1,5 @@
-const CACHE_NAME = 'fichas-rpg-v3';
-const APP_SHELL = [
+const CACHE_NAME = 'fichas-rpg-offline-v4';
+const APP_ASSETS = [
   './',
   './index.html',
   './styles.css',
@@ -15,16 +15,16 @@ const APP_SHELL = [
   './js/templateEditor.js',
   './js/sessionDrawer.js',
   './js/share.js',
-  './js/cloudBackup.js',
-  './js/liveTable.js',
   './js/starterTemplates.js',
+  './vendor/pdf.min.mjs',
+  './vendor/pdf.worker.min.mjs',
+  './vendor/pdf-lib.min.js',
+  './vendor/qrcode.js',
 ];
-
-const CDN_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL).catch(() => {}))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_ASSETS))
   );
   self.skipWaiting();
 });
@@ -43,32 +43,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  const isSameOrigin = url.origin === self.location.origin;
-  const isCdn = CDN_HOSTS.includes(url.hostname);
+  if (url.origin !== self.location.origin) return;
 
-  if (!isSameOrigin && !isCdn) return;
-
-  if (isCdn) {
-    // Cache-first for immutable CDN libraries
-    event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((res) => {
-          if (res.ok) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, clone));
-          }
-          return res;
-        });
-      })
-    );
-    return;
-  }
-
-  // Stale-while-revalidate for local app shell
+  // Cache-first com atualização em segundo plano para funcionar no ônibus sem sinal
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
-      const fetchPromise = fetch(req)
+      const networkFetch = fetch(req)
         .then((res) => {
           if (res.ok) {
             const clone = res.clone();
@@ -77,7 +57,8 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => cached);
-      return cached || fetchPromise;
+
+      return cached || networkFetch;
     })
   );
 });
